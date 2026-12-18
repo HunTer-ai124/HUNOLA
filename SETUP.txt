@@ -1,0 +1,63 @@
+HUNOLA SETUP, STEP BY STEP
+Do one part at a time. Tell me when each part is done.
+
+PART A. THE DATABASE (Supabase)
+1. Go to supabase.com and log in.
+2. Press New project. Name it hunola. Make a database password and keep it safe on your own. Do not send it to anyone. Pick the region closest to Nigeria that you can see. Press Create.
+3. Wait about 2 minutes until the project is ready.
+4. On the left, press SQL Editor, then New query.
+5. Open the file supabase/schema.sql, copy everything, paste it into the editor, and press Run.
+6. You should see "Success". If you see a red error, take a screenshot and send it to me.
+7. On the left, press Authentication, then Sign In / Providers, then Email. Switch OFF "Confirm email" while we are testing. Press Save.
+
+PART B. CONNECT THE SITE TO THE DATABASE
+1. In Supabase, press Project Settings (the gear), then API.
+2. Copy the Project URL.
+3. Copy the key called anon public. Do NOT copy the one called service_role.
+4. Open the file site/config.js in Notepad.
+5. Paste the URL and the anon key between the quotes, replacing the words that say PASTE. Save the file.
+6. Do not paste these two values in chat. Just do it in the file.
+
+PART C. PUT THE FILES ON GITHUB
+1. On github.com press New repository. Name it hunola. Press Create.
+2. Press "uploading an existing file".
+3. Drag in everything from this folder, the site folder, the supabase folder and wrangler.jsonc.
+4. Press Commit changes.
+
+PART D. GO LIVE ON CLOUDFLARE
+1. On dash.cloudflare.com press Workers and Pages, then Create, then connect to Git.
+2. Choose your hunola repository. Keep the default settings. Press Deploy.
+3. When it finishes you get a web address ending in workers.dev. Open it. You should see the Hunọlá home page.
+
+PART E. TELL SUPABASE YOUR WEB ADDRESS
+1. In Supabase press Authentication, then URL Configuration.
+2. Put your Cloudflare web address in Site URL. Save.
+
+PART F. MAKE YOURSELF THE ADMIN
+1. On your live site press Create account and sign up with your own email.
+2. In Supabase open SQL Editor, New query, and paste this line with your own email inside the quotes.
+
+update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'your email here');
+
+3. Press Run. Refresh your site. You should now see an Admin button in the top menu.
+
+PART G. BACKGROUND PHOTOS
+1. Read the file site/images/slides/README.txt.
+2. Add your photos to that folder on GitHub. Cloudflare updates the site by itself in about a minute.
+
+PART H. FINISH SHOLA'S PAGE
+Shola's profile and his full price list are already loaded by the database script. You only add his photos and WhatsApp.
+1. In Admin, open All providers, press Edit on Shola.
+2. Type his WhatsApp number in the WhatsApp box, with country code. Copy it from the old Irun Oba page. Use 234 then the number without the first 0.
+3. Add his profile photo and work photos. Press Save profile.
+4. Tick Verified only after you have seen proof of his training.
+
+PART I. TEST EVERYTHING
+1. Open your site in a private window. Create a member account with a different email.
+2. Open Shola's page. Tick two services, check the total, tap the map, type your area, and press Send my booking.
+3. Press the green Send on WhatsApp button and check the message has the services, total and map link.
+4. Back in Admin, open Bookings and mark it Confirmed.
+5. Copy the Join link from Admin and open it in a private window to test the provider sign up. Then approve that profile in Admin.
+
+PART J. FITNESS AND OTHER PRICES
+Fitness training starts January 2027. When you and Chicago agree the price list, open Admin, Price list, and add each service under Fitness training. Those prices then become fixed for every trainer who joins.
