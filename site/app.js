@@ -35,25 +35,40 @@ const LAGOS = [6.5244, 3.3792];
 
 const C = window.HUNOLA || {};
 const needSetup = !C.SUPABASE_URL || C.SUPABASE_URL.includes('PASTE') || !C.SUPABASE_ANON_KEY || C.SUPABASE_ANON_KEY.includes('PASTE');
+const startedAsRecovery = location.hash.includes('type=recovery'); // opened from a password reset email
 const sb = needSetup ? null : supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 const view = $('#view');
 const state = { user: null, me: null, afterLogin: null };
 
+// turns Supabase error messages into plain words
+function authMsg(e) {
+  const m = String(e.message || '').toLowerCase();
+  if (m.includes('invalid login')) return 'Wrong email or password. If you have not made an account yet, press Create account.';
+  if (m.includes('not confirmed')) return 'Please confirm your email first. Check your inbox and your spam folder.';
+  if (m.includes('already')) return 'This email already has an account. Press Log in, or use Forgot password.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Too many tries or emails for now. Please wait a while and try again.';
+  if (m.includes('sending') && m.includes('email')) return 'The email could not be sent. Please tell the Hun\u1ECDl\u00E1 team.';
+  if (m.includes('password')) return 'That password is not accepted. Use at least 8 characters.';
+  return 'Something went wrong. ' + (e.message || '');
+}
 const note = (kind, text) => h('div', { class: 'msg ' + kind }, text);
 const go = path => { location.hash = path; };
 
 /* ---------- background slides ---------- */
-// Put photos in site/images/slides named slide1.jpg to slide8.jpg. Missing ones are skipped.
+// Photos live in site/images/slides named slide1.jpg, slide2.jpg and so on (up to 12). Missing ones are skipped.
 function startSlides() {
   const bg = $('#bg');
+  const total = 12;
   const found = [];
   let loaded = 0;
-  const total = 8;
   const finish = () => {
     const urls = found.filter(Boolean);
-    const list = urls.length ? urls.map(u => `url("${u}")`) : [
-      'linear-gradient(135deg,#1F3864,#2f5aa3)', 'linear-gradient(135deg,#2a1f4a,#1F3864)', 'linear-gradient(135deg,#1F3864,#7a4a14)'];
-    list.forEach((bgv, i) => bg.append(h('div', { class: 'slide' + (i === 0 ? ' on' : ''), style: 'background-image:' + bgv })));
+    if (!urls.length) {
+      ['linear-gradient(135deg,#1F3864,#2f5aa3)', 'linear-gradient(135deg,#2a1f4a,#1F3864)'].forEach((g, i) => bg.append(h('div', { class: 'slide' + (i === 0 ? ' on' : ''), style: 'background-image:' + g })));
+    } else {
+      urls.forEach((u, i) => bg.append(h('div', { class: 'slide' + (i === 0 ? ' on' : '') },
+        h('div', { class: 'blur', style: 'background-image:url("' + u + '")' }), h('img', { class: 'fg', src: u, alt: '' }))));
+    }
     const slides = [...bg.querySelectorAll('.slide')];
     let i = 0;
     if (slides.length > 1) setInterval(() => { slides[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); }, 6000);
@@ -118,7 +133,7 @@ async function route() {
   view.replaceChildren();
   window.scrollTo(0, 0);
   if (needSetup) { view.append(h('div', { class: 'glass form' }, h('h3', {}, 'One more step'), h('p', {}, 'Open the file config.js and paste your two Supabase values. The setup guide shows where to find them.'))); return; }
-  const pages = { home, browse, pro, login, signup, join, me, admin };
+  const pages = { home, browse, pro, login, signup, join, me, admin, forgot, reset };
   try { await (pages[page] || home)(arg); }
   catch (e) { view.append(note('err', 'Something went wrong. Please refresh the page and try again.')); console.error(e); }
   drawNav();
@@ -357,7 +372,7 @@ function authForm(mode, role) {
     if (mode === 'login') r = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.pass.value });
     else r = await sb.auth.signUp({ email: f.email.value.trim(), password: f.pass.value, options: { data: { full_name: f.name.value.trim(), phone: f.phone.value.trim(), role } } });
     btn.disabled = false;
-    if (r.error) return err(mode === 'login' ? 'Wrong email or password.' : 'Could not create the account. ' + r.error.message);
+    if (r.error) return err(authMsg(r.error));
     if (!r.data.session) return out.append(note('ok', 'Almost done. Check your email and tap the link to confirm, then log in.'));
     await loadMe();
     const next = state.afterLogin; state.afterLogin = null;
@@ -367,7 +382,43 @@ function authForm(mode, role) {
     h('h3', {}, mode === 'login' ? 'Welcome back' : role === 'artisan' ? 'Join Hun\u1ECDl\u00E1 as a provider' : 'Create your free member account'),
     mode !== 'login' && h('div', {}, h('label', {}, 'Full name'), f.name, h('label', {}, 'Phone number'), f.phone),
     h('label', {}, 'Email'), f.email, h('label', {}, 'Password'), f.pass, btn, out,
-    mode === 'login' ? h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')) : h('p', { class: 'mute' }, 'Already have an account? ', h('a', { href: '#/login' }, 'Log in')));
+    mode === 'login' ? h('div', {}, h('p', { class: 'mute', style: 'margin-bottom:4px' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute', style: 'margin-top:4px' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account'))) : h('p', { class: 'mute' }, 'Already have an account? ', h('a', { href: '#/login' }, 'Log in')));
+}
+/* ---------- forgot, reset and change password ---------- */
+async function forgot() {
+  const email = h('input', { type: 'email', autocomplete: 'email' });
+  const out = h('div');
+  const btn = h('button', { class: 'btn', style: 'width:100%;margin-top:16px', onclick: async () => {
+    out.replaceChildren();
+    if (!email.value.includes('@')) return out.append(note('err', 'Please enter your email.'));
+    btn.disabled = true;
+    const r = await sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + '/' });
+    btn.disabled = false;
+    if (r.error) return out.append(note('err', authMsg(r.error)));
+    out.append(note('ok', 'If that email has an account, a reset link is on its way. Check your spam folder too. If nothing comes in a few minutes, ask the Hun\u1ECDl\u00E1 team to help.'));
+  } }, 'Send reset link');
+  view.append(h('div', { class: 'glass form' }, h('h3', {}, 'Forgot your password?'), h('p', { class: 'mute' }, 'Type your email and we will send you a link to choose a new one.'), h('label', {}, 'Email'), email, btn, out, h('p', { class: 'mute' }, h('a', { href: '#/login' }, 'Back to log in'))));
+}
+function passwordCard(title, onDone) {
+  const p1 = h('input', { type: 'password', autocomplete: 'new-password' }), p2 = h('input', { type: 'password', autocomplete: 'new-password' });
+  const out = h('div');
+  const btn = h('button', { class: 'btn', style: 'margin-top:14px', onclick: async () => {
+    out.replaceChildren();
+    if (p1.value.length < 8) return out.append(note('err', 'Your password needs at least 8 characters.'));
+    if (p1.value !== p2.value) return out.append(note('err', 'The two passwords do not match.'));
+    btn.disabled = true;
+    const r = await sb.auth.updateUser({ password: p1.value });
+    btn.disabled = false;
+    if (r.error) return out.append(note('err', authMsg(r.error)));
+    p1.value = ''; p2.value = '';
+    out.append(note('ok', 'Your password is changed.'));
+    if (onDone) setTimeout(onDone, 900);
+  } }, 'Save new password');
+  return h('div', { class: 'glass card', style: 'margin-top:24px;max-width:440px' }, h('h3', {}, title), h('label', {}, 'New password'), p1, h('label', {}, 'Type it again'), p2, btn, out);
+}
+async function reset() {
+  if (!state.user) return view.append(h('div', { class: 'glass form' }, h('h3', {}, 'This link has expired'), h('p', { class: 'mute' }, 'Ask for a new reset link.'), h('a', { class: 'btn', href: '#/forgot' }, 'Send a new link')));
+  view.append(passwordCard('Choose a new password', () => go('#/me')));
 }
 async function login() { if (state.user) return go('#/me'); view.append(authForm('login')); }
 async function signup() { if (state.user) return go('#/me'); view.append(authForm('signup', 'member')); }
@@ -492,14 +543,19 @@ async function me() {
   if (!state.user) { state.afterLogin = '#/me'; return go('#/login'); }
   const role = state.me ? state.me.role : 'member';
   view.append(h('h2', {}, 'My account'));
-  if (role === 'artisan') return providerHome();
-  if (role === 'admin') view.append(h('p', {}, h('a', { class: 'btn', href: '#/admin' }, 'Open admin')));
+  if (role === 'artisan') { await providerHome(); view.append(passwordCard('Change my password')); return; }
+  if (role === 'admin') {
+    view.append(h('p', {}, h('a', { class: 'btn', href: '#/admin' }, 'Open admin')));
+    const mine = await sb.from('artisans').select('id').eq('user_id', state.user.id).maybeSingle();
+    if (mine.data) { view.append(h('h3', {}, 'My provider page')); await providerHome(); }
+  }
   const box = h('div');
   const draw = async () => {
     const r = await sb.from('bookings').select('*').eq('member_id', state.user.id).order('created_at', { ascending: false });
     box.replaceChildren(...((r.data || []).length ? r.data.map(b => bookingCard(b, 'member', ['Pending', 'Confirmed'].includes(b.status) ? h('button', { class: 'btn ghost sm', onclick: async () => { await sb.from('bookings').update({ status: 'Cancelled' }).eq('id', b.id); draw(); } }, 'Cancel this booking') : null)) : [h('div', { class: 'glass empty' }, 'No bookings yet. ', h('a', { href: '#/browse' }, 'Find a provider'))]));
   };
   view.append(h('h3', {}, 'My bookings'), box); await draw();
+  view.append(passwordCard('Change my password'));
 }
 
 async function providerHome() {
@@ -563,7 +619,12 @@ async function adminTabView(tab, redraw) {
     });
     return wrap;
   }
-  if (tab === 'new') return await editor({ display_name: '', category: CATS[0], status: 'approved', services: [] }, { admin: true, ownerId: null, onSaved: () => { adminTab = 'artisans'; redraw(); }, onCancel: () => { adminTab = 'approvals'; redraw(); } });
+  if (tab === 'new') {
+    const mineBox = h('input', { type: 'checkbox' });
+    const opts = { admin: true, get ownerId() { return mineBox.checked ? state.user.id : null; }, onSaved: () => { adminTab = 'artisans'; redraw(); }, onCancel: () => { adminTab = 'approvals'; redraw(); } };
+    wrap.append(h('div', { class: 'glass card', style: 'margin-bottom:12px' }, h('label', { style: 'display:flex;gap:8px;align-items:center;margin:0;color:inherit;font-size:15px' }, mineBox, 'This page is my own, so I can edit it from My account (you can only have one)')), await editor({ display_name: '', category: CATS[0], status: 'approved', services: [] }, opts));
+    return wrap;
+  }
   if (tab === 'prices') return await priceTab(redraw);
   if (tab === 'bookings') {
     const r = await sb.from('bookings').select('*').order('created_at', { ascending: false });
@@ -623,7 +684,12 @@ window.addEventListener('hashchange', route);
 (async () => {
   if (!needSetup) {
     await loadMe();
-    sb.auth.onAuthStateChange(async () => { const had = state.user && state.user.id; await loadMe(); if ((state.user && state.user.id) !== had) { drawNav(); } });
+    sb.auth.onAuthStateChange(async (event) => {
+      const had = state.user && state.user.id;
+      await loadMe();
+      if (event === 'PASSWORD_RECOVERY' || (startedAsRecovery && state.user && event === 'SIGNED_IN')) { go('#/reset'); route(); return; }
+      if ((state.user && state.user.id) !== had) { drawNav(); }
+    });
   }
   route();
 })();
