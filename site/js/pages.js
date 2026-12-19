@@ -1,0 +1,316 @@
+/* Hunola pages for visitors, members and providers. */
+(function () {
+  const H = window.H, h = H.h;
+  H.pages = {};
+  const P = H.pages;
+  const view = () => H.$('#view');
+
+  const DOOR_INFO = {
+    Fitness: { title: 'Fitness', line: 'Certified trainers, at your home, online, or in a class.', pic: 'images/slides/slide9.jpg' },
+    Stylist: { title: 'Stylist', line: 'Barbers and stylists who come to your door. Fixed prices.', pic: 'images/slides/slide1.jpg' },
+  };
+
+  /* ---------- home, two doors ---------- */
+  P.home = async function () {
+    const v = view();
+    v.append(h('section', { class: 'hero' },
+      h('h1', {}, 'Two doors. One name you can trust.'),
+      h('p', { class: 'lead' }, 'Hun\u1ECDl\u00E1 means open doors. Step through the one you need, see the price first, pick a time that is really free, and pay safely.')));
+    const doors = h('div', { class: 'doors' });
+    H.DOORS.forEach((d) => {
+      const info = DOOR_INFO[d];
+      doors.append(h('a', { class: 'glass door', href: '#/door/' + d },
+        h('img', { src: info.pic, alt: '' }), h('div', { class: 'dtxt' }, h('h2', {}, info.title), h('p', {}, info.line), h('span', { class: 'btn small' }, 'Open the ' + d + ' door'))));
+    });
+    v.append(doors);
+    v.append(h('section', { class: 'glass card steps' },
+      h('h3', {}, 'How it works'),
+      h('ol', {}, h('li', {}, 'Open a door and pick a provider.'), h('li', {}, 'Choose the service and a free time. Once booked, nobody else can take that time.'), h('li', {}, 'Pay on the page. Your money is released to the provider only after your session.'), h('li', {}, 'Rate the session so the next client knows who is great.'))));
+    const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
+      h('div', { class: 'chips static' }, ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning'].map((x) => h('span', { class: 'chip' }, x + ' \u00B7 coming soon'))),
+      h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
+    const name = h('input', { placeholder: 'Your name' }), phone = h('input', { placeholder: 'Phone number', inputmode: 'tel' }), what = h('input', { placeholder: 'What needs fixing, for example a leaking tap' });
+    const out = h('div');
+    soon.append(h('div', { class: 'two' }, name, phone), what, h('button', { class: 'btn ghost', onclick: async () => {
+      out.replaceChildren();
+      if (!name.value.trim() || !what.value.trim()) return out.append(H.note('err', 'Please add your name and the problem.'));
+      const r = await H.sb.from('waitlist').insert({ name: name.value.trim(), phone: phone.value.trim(), service: what.value.trim(), user_id: H.state.user ? H.state.user.id : null });
+      if (r.error) return out.append(H.note('err', H.errText(r.error)));
+      out.append(H.note('ok', 'Thank you. We will call you when this door opens.')); name.value = phone.value = what.value = '';
+    } }, 'Tell us'), out);
+    v.append(soon);
+  };
+
+  /* ---------- a door ---------- */
+  P.door = async function (door) {
+    if (!H.DOORS.includes(door)) return view().append(H.note('err', 'We could not find that door.'));
+    const v = view(), info = DOOR_INFO[door];
+    v.append(h('section', { class: 'hero small' }, h('h1', {}, info.title), h('p', { class: 'lead' }, info.line)));
+    const items = H.state.catalog.filter((c) => c.door === door);
+    const priceBox = h('section', { class: 'glass card' }, h('h3', {}, 'What we offer'));
+    const groups = {};
+    items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+    Object.entries(groups).forEach(([g, list]) => {
+      priceBox.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price)))));
+    });
+    const anyHome = items.some((c) => c.transport);
+    if (anyHome) priceBox.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + ' per visit. Online classes and online training have no transport fare.'));
+    v.append(priceBox);
+    if (door === 'Fitness') v.append(h('section', { class: 'glass card' }, h('h3', {}, 'Coming soon'), h('p', {}, 'Live video sessions right on this page, a body check and health form before your first session, and trainers who are free right now. '), h('a', { class: 'btn ghost small', href: '#/preview/call' }, 'See a sample of the live session room'), ' ', h('a', { class: 'btn ghost small', href: '#/preview/health' }, 'See a sample of the health form')));
+
+    const holder = h('section', {}, h('h3', {}, 'Providers'));
+    v.append(holder);
+    try {
+      const list = await H.loadProviders(door);
+      if (door === 'Fitness') {
+        const kinds = ['all', 'home', 'online', 'online_class', 'physical_class', 'mealplan'];
+        const bar = h('div', { class: 'chips' }), grid = h('div', { class: 'grid' });
+        const draw = (k) => {
+          bar.replaceChildren(...kinds.map((x) => h('button', { class: 'chip' + (x === k ? ' on' : ''), onclick: () => draw(x) }, x === 'all' ? 'All' : H.KIND_LABEL[x])));
+          grid.replaceChildren();
+          const ids = new Set(items.filter((c) => k === 'all' || c.kind === k).map((c) => c.id));
+          const shown = list.filter((a) => a.services.some((s) => ids.has(s.catalog_id)));
+          if (!shown.length) grid.append(h('p', { class: 'mute' }, 'No providers here yet. Trainers are joining every week.'));
+          shown.forEach((a) => grid.append(H.providerCard(a)));
+        };
+        holder.append(bar, grid); draw('all');
+      } else {
+        const grid = h('div', { class: 'grid' });
+        if (!list.length) grid.append(h('p', { class: 'mute' }, 'No providers here yet. We are adding people every week.'));
+        list.forEach((a) => grid.append(H.providerCard(a)));
+        holder.append(grid);
+      }
+    } catch (e) {
+      holder.append(H.note('err', 'We could not load providers. ' + H.errText(e)));
+    }
+    holder.append(h('p', { class: 'mute' }, 'Are you a ' + (door === 'Fitness' ? 'certified trainer' : 'barber or stylist') + '? ', h('a', { href: '#/join' }, 'Join Hun\u1ECDl\u00E1')));
+  };
+
+  /* ---------- a provider's page ---------- */
+  P.pro = async function (id) {
+    const v = view();
+    const r = await H.sb.from('artisans').select('*, services(catalog_id), availability(*)').eq('id', id).maybeSingle();
+    if (r.error || !r.data) return v.append(H.note('err', 'We could not find this provider.'));
+    const a = r.data;
+    const items = H.state.catalog.filter((c) => a.services.some((s) => s.catalog_id === c.id));
+    const rev = await H.sb.from('public_reviews').select('*').eq('artisan_id', id).order('done_at', { ascending: false }).limit(10);
+    const rs = rev.data || [], avg = rs.length ? rs.reduce((s, x) => s + x.rating, 0) / rs.length : 0;
+    v.append(h('a', { href: '#/door/' + a.door, class: 'back' }, '\u2039 ' + a.door + ' door'));
+    const left = h('div', { class: 'col' });
+    left.append(h('div', { class: 'glass card prohead' }, H.avatar(a), h('div', {},
+      h('h2', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified by Hun\u1ECDl\u00E1') : h('span', { class: 'mute' }, 'Not yet verified'),
+      rs.length ? h('p', { class: 'star' }, H.stars(avg), ' ', h('span', { class: 'mute' }, avg.toFixed(1) + ' from ' + rs.length + ' review' + (rs.length > 1 ? 's' : ''))) : h('p', { class: 'mute' }, 'No reviews yet'),
+      a.tagline ? h('p', {}, a.tagline) : null)));
+    if (a.status !== 'approved') left.append(H.note('info', 'This page is not public yet. Status ' + a.status + '.'));
+    left.append(h('div', { class: 'glass card' }, h('h3', {}, 'About'), h('p', { class: 'pre' }, a.bio || 'No description yet.'),
+      a.years ? h('p', {}, h('b', {}, 'Experience '), a.years + ' years') : null,
+      a.certification ? h('p', {}, h('b', {}, 'Certification '), a.certification) : null,
+      a.areas ? h('p', {}, h('b', {}, 'Areas '), a.areas) : null,
+      (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
+    const prices = h('div', { class: 'glass card' }, h('h3', {}, 'Services and prices'));
+    const groups = {};
+    items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    left.append(prices);
+    const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
+    if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => h('img', { src: H.safeUrl(u), alt: 'Work by ' + a.display_name, loading: 'lazy' })))));
+    if (rs.length) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
+    const right = h('div', { class: 'col' });
+    right.append(await H.bookingBox(a, items));
+    v.append(h('div', { class: 'cols' }, left, right));
+  };
+
+  /* ---------- login, signup, forgot, reset ---------- */
+  function authForm(mode, role) {
+    const isSign = mode !== 'login';
+    const name = h('input', { autocomplete: 'name' }), phone = h('input', { inputmode: 'tel', autocomplete: 'tel' }), email = h('input', { type: 'email', autocomplete: 'email' }), pass = h('input', { type: 'password', autocomplete: isSign ? 'new-password' : 'current-password' });
+    const out = h('div');
+    const submit = async () => {
+      out.replaceChildren();
+      if (!email.value.includes('@') || pass.value.length < 8) return out.append(H.note('err', 'Please enter your email and a password of at least 8 characters.'));
+      if (isSign && (!name.value.trim() || !phone.value.trim())) return out.append(H.note('err', 'Please add your name and phone number.'));
+      btn.disabled = true;
+      const r = isSign
+        ? await H.sb.auth.signUp({ email: email.value.trim(), password: pass.value, options: { data: { full_name: name.value.trim(), phone: phone.value.trim(), role: role === 'artisan' ? 'artisan' : 'member' } } })
+        : await H.sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+      btn.disabled = false;
+      if (r.error) return out.append(H.note('err', H.authMsg(r.error)));
+      if (isSign && !r.data.session) return out.append(H.note('ok', 'Account created. Check your email and press the link to confirm, then log in.'));
+      await H.loadMe(); H.drawNav(); H.go(role === 'artisan' ? '#/me' : '#/');
+    };
+    const btn = h('button', { class: 'btn big', onclick: submit }, isSign ? 'Create account' : 'Log in');
+    return h('div', { class: 'glass form' },
+      h('h3', {}, mode === 'login' ? 'Welcome back' : role === 'artisan' ? 'Create your provider account' : 'Create your free member account'),
+      isSign ? H.field('Full name', name) : null, isSign ? H.field('Phone number', phone) : null,
+      H.field('Email', email), H.field('Password', pass), btn, out,
+      mode === 'login'
+        ? h('div', {}, h('p', { class: 'mute' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')))
+        : h('p', { class: 'mute' }, 'Already have an account? ', h('a', { href: '#/login' }, 'Log in')));
+  }
+  P.login = () => view().append(authForm('login'));
+  P.signup = () => view().append(authForm('signup', 'member'));
+  P.join = () => {
+    const v = view();
+    v.append(h('section', { class: 'hero small' }, h('h1', {}, 'Have a skill? Get clients near you.'),
+      h('p', { class: 'lead' }, 'Barbers and stylists use the Stylist door and keep the fixed Hun\u1ECDl\u00E1 prices. Fitness trainers use the Fitness door and must be certified. Online sessions let you train people anywhere.')),
+      h('div', { class: 'glass card' }, h('h3', {}, 'What you get'), h('ul', {}, h('li', {}, 'A page with your photos and your free hours'), h('li', {}, 'Clients book only the hours you are free'), h('li', {}, 'A wallet that is paid every weekend'), h('li', {}, 'Ratings and reviews that grow your name'))),
+      authForm('signup', 'artisan'));
+  };
+  P.forgot = () => {
+    const email = h('input', { type: 'email' }), out = h('div');
+    const btn = h('button', { class: 'btn big', onclick: async () => {
+      out.replaceChildren();
+      if (!email.value.includes('@')) return out.append(H.note('err', 'Please enter your email.'));
+      btn.disabled = true;
+      const r = await H.sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + '/' });
+      btn.disabled = false;
+      if (r.error) return out.append(H.note('err', H.authMsg(r.error)));
+      out.append(H.note('ok', 'If that email has an account, a reset link is on its way. Check your spam folder too.'));
+    } }, 'Send reset link');
+    view().append(h('div', { class: 'glass form' }, h('h3', {}, 'Forgot your password?'), h('p', { class: 'mute' }, 'Type your email and we will send you a link to choose a new one.'), H.field('Email', email), btn, out, h('p', { class: 'mute' }, h('a', { href: '#/login' }, 'Back to log in'))));
+  };
+  P.reset = () => {
+    if (!H.state.user) return view().append(h('div', { class: 'glass form' }, h('h3', {}, 'This link has expired'), h('a', { class: 'btn', href: '#/forgot' }, 'Send a new link')));
+    view().append(H.passwordCard('Choose a new password', () => H.go('#/me')));
+  };
+
+  /* ---------- sample pages for what is coming (nothing is saved or live) ---------- */
+  P.preview = (which) => {
+    const v = view();
+    const banner = h('div', { class: 'note info' }, 'SAMPLE ONLY. This shows what is coming. Nothing here works yet and nothing is saved.');
+    if (which === 'call') {
+      v.append(banner, h('div', { class: 'glass card room' },
+        h('h3', {}, 'Live session room (sample)'),
+        h('div', { class: 'video' }, h('div', { class: 'tile big' }, 'Trainer video'), h('div', { class: 'tile small' }, 'You')),
+        h('div', { class: 'row' }, h('span', { class: 'timer' }, '00:58:12 left'), h('button', { class: 'btn ghost small', disabled: true }, 'Mute'), h('button', { class: 'btn ghost small', disabled: true }, 'Camera'), h('button', { class: 'btn small danger', disabled: true }, 'End session')),
+        h('p', { class: 'mute' }, 'How it will work. You pay, then press Join at your booked time. The call lasts up to 1 hour 20 minutes for classes. When it ends, the session is recorded as done, the trainer is paid into their wallet and you rate the session.')));
+    } else {
+      v.append(banner, h('div', { class: 'glass card' }, h('h3', {}, 'Body check and health form (sample)'),
+        h('div', { class: 'two' }, H.field('Weight (kg)', h('input', { disabled: true, placeholder: '78' })), H.field('Height (cm)', h('input', { disabled: true, placeholder: '175' }))),
+        H.field('Goal', h('select', { disabled: true }, h('option', {}, 'Lose weight'), h('option', {}, 'Build muscle'), h('option', {}, 'Stay fit'))),
+        h('label', { class: 'tickrow' }, h('input', { type: 'checkbox', disabled: true }), h('span', {}, 'I have a health condition my trainer should know about')),
+        H.field('Doctor\u2019s report (only your trainer will see it)', h('input', { type: 'file', disabled: true })),
+        h('p', { class: 'mute' }, 'Your answers will be private. Only you and the trainer you book will see them, so your trainer can plan safe sessions and track your progress.')));
+    }
+  };
+
+  /* ---------- My account ---------- */
+  P.me = async function () {
+    const v = view(), st = H.state;
+    if (!st.user) return H.go('#/login');
+    v.append(h('h2', {}, 'My account'), h('p', { class: 'mute' }, (st.profile.full_name || st.user.email) + ' \u00B7 ' + st.profile.role));
+    const role = H.role();
+    if (role === 'admin') {
+      v.append(h('p', {}, h('a', { class: 'btn', href: '#/admin' }, 'Open admin')));
+      if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
+    } else if (role === 'artisan') await providerHome(v);
+    await memberBookings(v);
+    v.append(H.passwordCard('Change my password'));
+  };
+
+  async function memberBookings(v) {
+    const box = h('div'); v.append(h('h3', {}, 'My bookings'), box);
+    const draw = async () => {
+      box.replaceChildren(h('span', { class: 'mute' }, 'Loading...'));
+      const r = await H.sb.from('bookings').select('*').eq('member_id', H.state.user.id).order('slot_start', { ascending: false });
+      box.replaceChildren();
+      if (r.error) return box.append(H.note('err', H.errText(r.error)));
+      if (!r.data.length) return box.append(h('p', { class: 'mute' }, 'No bookings yet. ', h('a', { href: '#/' }, 'Open a door')));
+      const byGroup = {};
+      r.data.forEach((b) => (byGroup[b.group_id] = byGroup[b.group_id] || []).push(b));
+      Object.values(byGroup).forEach((g) => {
+        const first = g[g.length - 1];
+        const unpaid = g.filter((b) => b.status === 'awaiting_payment');
+        const total = unpaid.reduce((s, b) => s + b.total, 0);
+        const card = h('div', { class: 'glass card bk' }, h('h4', {}, first.service_name + ' with ' + first.artisan_name), h('p', { class: 'mute' }, g.length > 1 ? g.length + ' sessions' : 'One session'));
+        g.slice().reverse().forEach((b) => {
+          const row = h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start)), h('span', { class: 'status s-' + b.status }, label(b.status)), h('b', {}, H.money(b.total)));
+          card.append(row);
+          if (['paid', 'done_pending'].includes(b.status)) card.append(confirmBox(b, draw));
+          if (b.status === 'done' && b.rating) card.append(h('p', { class: 'star' }, H.stars(b.rating), ' ', h('span', { class: 'mute' }, b.review || '')));
+        });
+        if (unpaid.length) {
+          const out = h('div');
+          card.append(h('div', { class: 'row' },
+            h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total) + ' now'),
+            h('button', { class: 'btn ghost small', onclick: async () => { for (const b of unpaid) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel unpaid')),
+            h('p', { class: 'mute' }, 'Unpaid times are held for 30 minutes.'), out);
+        }
+        if (g.some((b) => ['paid', 'done_pending', 'done'].includes(b.status))) {
+          const first2 = g.find((b) => ['paid', 'done_pending', 'done'].includes(b.status));
+          card.append(waLink(first2));
+        }
+        box.append(card);
+      });
+    };
+    await draw();
+  }
+  const label = (s) => ({ awaiting_payment: 'Waiting for payment', paid: 'Paid', done_pending: 'Trainer says done', done: 'Done', cancelled: 'Cancelled' }[s] || s);
+  function waLink(b) {
+    const holder = h('div');
+    H.sb.from('artisan_contacts').select('whatsapp').eq('artisan_id', b.artisan_id).maybeSingle().then((r) => {
+      const link = H.whatsappLink(r.data && r.data.whatsapp, 'Hello, I booked ' + b.service_name + ' on Hun\u1ECDl\u00E1.');
+      if (link) holder.append(h('a', { class: 'btn ghost small', href: link, target: '_blank', rel: 'noopener' }, 'Message ' + b.artisan_name + ' on WhatsApp'));
+    });
+    return holder;
+  }
+  function confirmBox(b, after) {
+    let rate = 5; const rev = h('input', { placeholder: 'How was it? (optional)' }), out = h('div');
+    const starsRow = h('div', { class: 'starpick' });
+    const drawStars = () => { starsRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: n <= rate ? 'on' : '', onclick: () => { rate = n; drawStars(); } }, '\u2605'))); };
+    drawStars();
+    return h('div', { class: 'confirm' }, h('p', { class: 'mute' }, 'After your session is done, confirm it and rate it. This releases the payment to your provider.'), starsRow, rev,
+      h('button', { class: 'btn small', onclick: async () => {
+        const r = await H.sb.rpc('member_confirm', { p_id: b.id, p_rating: rate, p_review: rev.value });
+        if (r.error) return out.append(H.note('err', H.errText(r.error)));
+        H.toast('Thank you for your feedback.'); after();
+      } }, 'Session done, confirm and rate'), out);
+  }
+
+  /* ---------- provider home ---------- */
+  async function providerHome(v) {
+    const st = H.state;
+    if (!st.mine) {
+      v.append(h('p', {}, 'Welcome. Let us build your page so clients can find you.'));
+      v.append(await H.editor({ display_name: st.profile.full_name || '', door: 'Stylist', status: 'pending', services: [] }, { onSaved: async () => { await H.loadMe(); H.go('#/me'); H.route(); } }));
+      return;
+    }
+    const a = st.mine;
+    const full = await H.sb.from('artisans').select('*, services(catalog_id)').eq('id', a.id).single();
+    const art = full.data || a;
+    v.append(h('div', { class: 'glass card' },
+      h('h3', {}, art.display_name + ' ', h('span', { class: 'status s-' + art.status }, art.status === 'approved' ? 'Live' : art.status === 'pending' ? 'Waiting for approval' : art.status)),
+      art.status === 'approved' ? h('p', {}, 'Clients can find you and book you.') : h('p', { class: 'mute' }, 'The Hun\u1ECDl\u00E1 team will check your page, certificate and details, then you go live.'),
+      h('a', { class: 'btn ghost small', href: '#/pro/' + a.id }, 'See how clients see me'), ' ',
+      art.status === 'approved' ? h('button', { class: 'btn ghost small', onclick: async () => { await H.sb.from('artisans').update({ status: 'paused' }).eq('id', a.id); await H.loadMe(); H.route(); } }, 'Pause my page') : null,
+      art.status === 'paused' ? h('button', { class: 'btn small', onclick: async () => { await H.sb.from('artisans').update({ status: 'approved' }).eq('id', a.id); await H.loadMe(); H.route(); } }, 'Go live again') : null));
+    // wallet
+    const w = await H.sb.from('wallet_entries').select('*').eq('artisan_id', a.id).order('created_at', { ascending: false });
+    const bal = (w.data || []).reduce((s, x) => s + x.amount, 0);
+    const wal = h('div', { class: 'glass card wallet' }, h('h3', {}, 'My wallet'), h('div', { class: 'bal' }, H.money(bal)),
+      h('p', { class: 'mute' }, 'Earnings are added when your client confirms the session. Money is paid out every weekend.'));
+    (w.data || []).slice(0, 12).forEach((x) => wal.append(h('div', { class: 'line' }, h('span', {}, x.kind === 'payout' ? 'Paid out' : x.note || 'Session'), h('span', { class: 'mute' }, H.fmtDate(x.created_at)), h('b', { class: x.amount < 0 ? 'neg' : '' }, (x.amount < 0 ? '-' : '+') + H.money(Math.abs(x.amount))))));
+    v.append(wal);
+    // my sessions
+    const box = h('div'); v.append(h('h3', {}, 'My clients and sessions'), box);
+    const draw = async () => {
+      box.replaceChildren();
+      const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).neq('status', 'cancelled').neq('status', 'awaiting_payment').order('slot_start');
+      if (r.error) return box.append(H.note('err', H.errText(r.error)));
+      if (!r.data.length) return box.append(h('p', { class: 'mute' }, 'No paid sessions yet.'));
+      r.data.forEach((b) => {
+        const card = h('div', { class: 'glass card bk' }, h('h4', {}, H.fmtSlot(b.slot_start) + ' \u00B7 ' + b.service_name),
+          h('p', {}, b.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + b.customer_phone }, b.customer_phone)),
+          b.mode === 'home' ? h('p', { class: 'mute' }, b.area + ' ') : h('p', { class: 'mute' }, 'Online session'),
+          b.lat ? h('a', { href: 'https://www.google.com/maps?q=' + b.lat + ',' + b.lng, target: '_blank', rel: 'noopener' }, 'Open map pin') : null,
+          b.notes ? h('p', { class: 'mute' }, 'Note ' + b.notes) : null,
+          h('div', { class: 'line' }, h('span', { class: 'status s-' + b.status }, label(b.status)), h('b', {}, 'You earn ' + H.money(b.artisan_amount))));
+        if (b.status === 'paid') card.append(h('button', { class: 'btn small', onclick: async () => { const x = await H.sb.rpc('artisan_mark_done', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else draw(); } }, 'Mark session done'));
+        box.append(card);
+      });
+    };
+    await draw();
+    v.append(h('h3', {}, 'Edit my page'));
+    v.append(await H.editor(art, { onSaved: () => { H.route(); } }));
+  }
+})();

@@ -1,25 +1,33 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hunọlá | Trusted home services in Lagos</title>
-<meta name="description" content="Book a trusted barber, fitness trainer or meal plan cook who comes to your door anywhere in Lagos.">
+<title>Hunọlá, open doors to fitness and style</title>
+<meta name="description" content="Book certified fitness trainers and barbers or stylists. See the price first, pick a free time, pay safely.">
+<link rel="icon" href="images/favicon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="icon" type="image/png" href="images/favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="bg"></div>
-<header class="glass bar">
-  <a class="logo" href="#/"><img src="images/logo.png" alt="Hunọlá" height="40"></a>
+<div id="bg" aria-hidden="true"></div>
+<header class="top">
+  <a class="brand" href="#/"><img src="images/logo.png" alt="Hunọlá"></a>
   <nav id="nav"></nav>
 </header>
 <main id="view"></main>
-<footer class="foot">Hunọlá, home services in Lagos. <a href="https://instagram.com/shocksland" target="_blank" rel="noopener">Shola on Instagram</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<footer>
+  <p>Hunọlá, open doors. Follow Shola's work on <a href="https://instagram.com/shocksland" target="_blank" rel="noopener">Instagram</a>.</p>
+  <p class="mute">Prices are in naira. Times are Lagos time.</p>
+</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

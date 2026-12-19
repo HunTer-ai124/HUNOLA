@@ -1,0 +1,152 @@
+/* Hunola admin, the backend page for the team. */
+(function () {
+  const H = window.H, h = H.h;
+  let tab = 'approvals';
+
+  H.pages.admin = async function () {
+    const v = H.$('#view');
+    if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['bookings', 'Bookings'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const bar = h('div', { class: 'chips' }), body = h('div');
+    const draw = async () => {
+      bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
+      body.replaceChildren(h('span', { class: 'mute' }, 'Loading...'));
+      try { const el = await T[tab](draw); body.replaceChildren(el); } catch (e) { body.replaceChildren(H.note('err', H.errText(e))); }
+    };
+    v.append(h('h2', {}, 'Admin'), bar, body);
+    await draw();
+  };
+
+  const T = {};
+  const table = (cols, rows) => h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', {}, c)))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c)))))));
+
+  T.approvals = async function (redraw) {
+    const r = await H.sb.from('artisans').select('*').eq('status', 'pending').order('created_at');
+    const w = h('div');
+    if (!r.data.length) return h('p', { class: 'mute' }, 'Nothing waiting for approval.');
+    r.data.forEach((a) => w.append(h('div', { class: 'glass card' }, h('h4', {}, a.display_name + ' \u00B7 ' + a.door), h('p', { class: 'mute' }, a.tagline), a.certification ? h('p', {}, 'Certification ' + a.certification) : h('p', { class: 'mute' }, 'No certification added'),
+      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: async () => { await H.sb.from('artisans').update({ status: 'approved' }).eq('id', a.id); redraw(); } }, 'Approve'),
+        h('button', { class: 'btn ghost small', onclick: async () => { await H.sb.from('artisans').update({ status: 'rejected' }).eq('id', a.id); redraw(); } }, 'Reject'),
+        h('a', { class: 'btn ghost small', href: '#/pro/' + a.id }, 'Look at page')))));
+    return w;
+  };
+
+  T.providers = async function (redraw) {
+    const r = await H.sb.from('artisans').select('*, services(catalog_id)').order('created_at');
+    const w = h('div');
+    r.data.forEach((a) => {
+      const slot = h('div');
+      w.append(h('div', { class: 'glass card' }, h('div', { class: 'line' }, h('span', {}, a.display_name + ' \u00B7 ' + a.door), h('span', { class: 'status s-' + a.status }, a.status + (a.verified ? ' \u00B7 verified' : ''))),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small', onclick: async () => { slot.replaceChildren(await H.editor(a, { admin: true, onSaved: redraw, onCancel: () => slot.replaceChildren() })); } }, 'Edit'),
+          h('a', { class: 'btn ghost small', href: '#/pro/' + a.id }, 'View'),
+          h('button', { class: 'btn ghost small danger', onclick: async () => { if (!confirm('Delete ' + a.display_name + ' and everything on their page? This cannot be undone.')) return; const x = await H.sb.from('artisans').delete().eq('id', a.id); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Delete')), slot));
+    });
+    return w;
+  };
+
+  T.new = async function (redraw) {
+    const mine = h('input', { type: 'checkbox' });
+    const w = h('div');
+    w.append(h('div', { class: 'glass card' }, h('label', { class: 'tickrow' }, mine, h('span', {}, 'This page is my own, so I can edit it from My account (one only)'))));
+    w.append(await H.editor({ display_name: '', door: 'Stylist', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : null), onSaved: () => { tab = 'providers'; redraw(); } }));
+    return w;
+  };
+
+  T.prices = async function (redraw) {
+    const r = await H.sb.from('catalog').select('*').order('door').order('sort');
+    const w = h('div');
+    w.append(h('p', { class: 'mute' }, 'Changing a price here changes it for every provider. Leave a price empty to show "Price coming soon" and stop bookings for that service.'));
+    r.data.forEach((c) => {
+      const price = h('input', { type: 'number', min: '0', value: c.price === null ? '' : c.price, placeholder: 'coming soon' });
+      const act = h('input', { type: 'checkbox', checked: c.active });
+      w.append(h('div', { class: 'glass card prow' }, h('div', {}, h('b', {}, c.name), h('div', { class: 'mute' }, c.door + ' \u00B7 ' + c.group_name)), price, h('label', { class: 'tickrow' }, act, h('span', {}, 'Shown')),
+        h('button', { class: 'btn small', onclick: async () => { const x = await H.sb.from('catalog').update({ price: price.value === '' ? null : Math.round(+price.value), active: act.checked }).eq('id', c.id); H.toast(x.error ? H.errText(x.error) : 'Saved'); } }, 'Save')));
+    });
+    const nm = h('input', { placeholder: 'New service name' }), gr = h('input', { placeholder: 'Group, for example Braids' }), pr = h('input', { type: 'number', placeholder: 'Price' });
+    const dr = h('select', {}, ...H.DOORS.map((d) => h('option', { value: d }, d))), kd = h('select', {}, ...Object.entries(H.KIND_LABEL).map(([k, n]) => h('option', { value: k }, n)));
+    const tr = h('input', { type: 'checkbox' }); const out = h('div');
+    w.append(h('div', { class: 'glass card' }, h('h4', {}, 'Add a service'), h('div', { class: 'two' }, dr, kd), nm, gr, pr, h('label', { class: 'tickrow' }, tr, h('span', {}, 'Needs the transport fare (home visit)')),
+      h('button', { class: 'btn small', onclick: async () => {
+        if (!nm.value.trim() || !gr.value.trim()) return out.append(H.note('err', 'Add a name and a group.'));
+        const x = await H.sb.from('catalog').insert({ door: dr.value, kind: kd.value, group_name: gr.value.trim(), name: nm.value.trim(), price: pr.value === '' ? null : Math.round(+pr.value), transport: tr.checked, sort: 500 });
+        if (x.error) return out.append(H.note('err', H.errText(x.error))); await H.loadBasics(); redraw();
+      } }, 'Add'), out));
+    return w;
+  };
+
+  T.bookings = async function (redraw) {
+    const r = await H.sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(200);
+    if (!r.data.length) return h('p', { class: 'mute' }, 'No bookings yet.');
+    return table(['When', 'Client', 'Provider', 'Service', 'Total', 'Status', ''], r.data.map((b) => [H.fmtSlot(b.slot_start), b.customer_name + ' ' + b.customer_phone, b.artisan_name, b.service_name, H.money(b.total), b.status,
+      ['paid', 'done_pending'].includes(b.status) ? h('button', { class: 'btn small', title: 'Use when the client emailed to say the session was done', onclick: async () => { if (!confirm('Confirm this session as done and pay the trainer wallet?')) return; const x = await H.sb.rpc('admin_confirm', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Confirm done') : '']));
+  };
+
+  T.wallets = async function (redraw) {
+    const [a, w] = await Promise.all([H.sb.from('artisans').select('id, display_name'), H.sb.from('wallet_entries').select('*').order('created_at', { ascending: false })]);
+    const bal = {}; w.data.forEach((x) => (bal[x.artisan_id] = (bal[x.artisan_id] || 0) + x.amount));
+    const wrap = h('div'); let owed = 0;
+    a.data.forEach((p) => {
+      const b = bal[p.id] || 0; owed += b;
+      const amt = h('input', { type: 'number', value: b > 0 ? b : '', placeholder: 'amount' });
+      wrap.append(h('div', { class: 'glass card prow' }, h('div', {}, h('b', {}, p.display_name), h('div', { class: 'mute' }, 'Balance ' + H.money(b))), amt,
+        h('button', { class: 'btn small', disabled: b <= 0, onclick: async () => {
+          if (!confirm('Record a payout of ' + H.money(+amt.value) + ' to ' + p.display_name + '? Do this only after you have sent the money.')) return;
+          const x = await H.sb.rpc('admin_payout', { p_artisan: p.id, p_amount: Math.round(+amt.value), p_note: 'Weekend payout' }); if (x.error) H.toast(H.errText(x.error)); else redraw();
+        } }, 'Record payout')));
+    });
+    return h('div', {}, h('p', { class: 'mute' }, 'Pay trainers and stylists every weekend. Send the money from your bank, then record it here so their wallet is correct.'), h('div', { class: 'glass card' }, h('b', {}, 'Total owed to providers '), H.money(owed)), wrap);
+  };
+
+  T.payments = async function () {
+    const r = await H.sb.from('payments').select('*').order('created_at', { ascending: false }).limit(200);
+    if (!r.data.length) return h('p', { class: 'mute' }, 'No payments yet.');
+    const un = r.data.filter((p) => p.status === 'unmatched');
+    return h('div', {}, un.length ? H.note('err', un.length + ' payment(s) arrived after the booking time expired. Refund them in Paystack.') : null,
+      table(['When', 'Reference', 'Amount', 'Status'], r.data.map((p) => [H.fmtDate(p.created_at), p.reference, H.money(p.amount), p.status])));
+  };
+
+  T.report = async function () {
+    const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    const [b, w] = await Promise.all([H.sb.from('bookings').select('*').gte('created_at', since), H.sb.from('wallet_entries').select('*').gte('created_at', since)]);
+    const paid = b.data.filter((x) => ['paid', 'done_pending', 'done'].includes(x.status));
+    const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+    const byDoor = {};
+    paid.forEach((x) => { const k = x.mode === 'home' && /Haircut|dye|Tint|Braids|Cornrow|locs|Locs|wave|Texturizer|Coloured/i.test(x.service_name) ? 'Stylist' : 'Fitness'; byDoor[k] = (byDoor[k] || 0) + x.total; });
+    const top = {}; paid.forEach((x) => (top[x.artisan_name] = (top[x.artisan_name] || 0) + 1));
+    const ranked = Object.entries(top).sort((x, y) => y[1] - x[1]);
+    const rated = b.data.filter((x) => x.rating);
+    return h('div', {}, h('p', { class: 'mute' }, 'The last 7 days. Use it every weekend to see what we earned and what to improve.'),
+      h('div', { class: 'stats' }, stat('Paid bookings', paid.length), stat('Money in', H.money(sum(paid, (x) => x.total))), stat('Hun\u1ECDl\u00E1 commission', H.money(sum(paid, (x) => x.platform_fee))), stat('Paid out to providers', H.money(-sum(w.data.filter((x) => x.kind === 'payout'), (x) => x.amount))), stat('Average rating', rated.length ? (sum(rated, (x) => x.rating) / rated.length).toFixed(1) : 'none yet'), stat('Unpaid or cancelled', b.data.length - paid.length)),
+      h('div', { class: 'glass card' }, h('h4', {}, 'Busiest providers'), ranked.length ? ranked.map(([n, c]) => h('div', { class: 'line' }, h('span', {}, n), h('b', {}, c + ' booking' + (c > 1 ? 's' : '')))) : h('p', { class: 'mute' }, 'No paid bookings this week.')),
+      h('p', { class: 'mute' }, 'Commission here is Hun\u1ECDl\u00E1\u2019s share before Paystack\u2019s own fee (about 1.5 percent plus a small fixed fee on each payment).'));
+  };
+  const stat = (n, v) => h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, String(v)), h('div', { class: 'mute' }, n));
+
+  T.settings = async function () {
+    const comm = h('input', { type: 'number', min: '0', max: '60', value: H.state.settings.commission_pct }), tr = h('input', { type: 'number', min: '0', value: H.state.settings.transport_fee });
+    const out = h('div');
+    return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr),
+      h('button', { class: 'btn', onclick: async () => {
+        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }]);
+        if (a.error) return out.replaceChildren(H.note('err', H.errText(a.error)));
+        await H.loadBasics(); out.replaceChildren(H.note('ok', 'Saved. New bookings use these numbers.'));
+      } }, 'Save'), out);
+  };
+
+  T.waitlist = async function () {
+    const r = await H.sb.from('waitlist').select('*').order('created_at', { ascending: false });
+    if (!r.data.length) return h('p', { class: 'mute' }, 'Nobody yet.');
+    return table(['Date', 'Name', 'Phone', 'Problem'], r.data.map((x) => [H.fmtDate(x.created_at), x.name, x.phone, x.service]));
+  };
+
+  T.links = async function () {
+    const base = location.origin;
+    const ref = (H.cfg.SUPABASE_URL || '').replace('https://', '').split('.')[0];
+    const link = (t, u) => h('div', { class: 'line' }, h('span', {}, t), h('a', { href: u, target: '_blank', rel: 'noopener' }, u));
+    return h('div', { class: 'glass card' }, h('h4', {}, 'Your links'),
+      link('Website clients see', base + '/'), link('Provider join link, send to anyone', base + '/#/join'), link('Admin (this page)', base + '/#/admin'),
+      link('Database and users (Supabase)', 'https://supabase.com/dashboard/project/' + ref), link('Payments (Paystack)', 'https://dashboard.paystack.com'),
+      h('h4', {}, 'Samples of what is coming'), link('Live session room', base + '/#/preview/call'), link('Health form', base + '/#/preview/health'));
+  };
+})();

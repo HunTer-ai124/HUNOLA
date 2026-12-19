@@ -1,0 +1,381 @@
+/* Hunola shared pieces. Slides, menu, provider card, booking box, provider editor. */
+(function () {
+  const H = window.H, h = H.h;
+
+  /* ---------- background slides, sharp photo over a blurred copy ---------- */
+  H.startSlides = function () {
+    const bg = H.$('#bg'), total = 12, found = [];
+    let loaded = 0;
+    const finish = () => {
+      const urls = found.filter(Boolean);
+      if (!urls.length) bg.append(h('div', { class: 'slide on', style: 'background:linear-gradient(135deg,#1F3864,#2f5aa3)' }));
+      urls.forEach((u, i) => bg.append(h('div', { class: 'slide' + (i === 0 ? ' on' : '') },
+        h('div', { class: 'blur', style: 'background-image:url("' + u + '")' }), h('img', { class: 'fg', src: u, alt: '' }))));
+      const slides = [...bg.querySelectorAll('.slide')];
+      let i = 0;
+      if (slides.length > 1) setInterval(() => { slides[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); }, 6000);
+    };
+    for (let n = 1; n <= total; n++) {
+      const u = 'images/slides/slide' + n + '.jpg', im = new Image();
+      im.onload = () => { found[n - 1] = u; if (++loaded === total) finish(); };
+      im.onerror = () => { if (++loaded === total) finish(); };
+      im.src = u;
+    }
+  };
+
+  /* ---------- top menu ---------- */
+  H.drawNav = function () {
+    const nav = H.$('#nav'); nav.replaceChildren();
+    const role = H.role();
+    nav.append(
+      h('a', { href: '#/door/Fitness' }, 'Fitness'), h('a', { href: '#/door/Stylist' }, 'Stylist'),
+      role === 'guest' || role === 'member' ? h('a', { href: '#/join' }, 'Join as a provider') : null);
+    if (role === 'guest') nav.append(h('a', { href: '#/login' }, 'Log in'), h('a', { class: 'btn small', href: '#/signup' }, 'Create account'));
+    else {
+      nav.append(h('a', { href: '#/me' }, 'My account'));
+      if (role === 'admin') nav.append(h('a', { href: '#/admin' }, 'Admin'));
+      nav.append(h('a', { href: '#/', onclick: async (e) => { e.preventDefault(); await H.sb.auth.signOut(); await H.loadMe(); H.drawNav(); H.go('#/'); } }, 'Log out'));
+    }
+  };
+
+  /* ---------- small widgets ---------- */
+  H.field = (label, input, hint) => h('div', { class: 'field' }, h('label', {}, label), input, hint ? h('small', { class: 'mute' }, hint) : null);
+  H.avatar = (a) => (H.safeUrl(a.photo_url) ? h('img', { class: 'avatar', src: H.safeUrl(a.photo_url), alt: a.display_name }) : h('div', { class: 'avatar ph' }, (a.display_name || '?').trim().charAt(0).toUpperCase()));
+
+  H.providerCard = function (a) {
+    const minPrice = null;
+    return h('a', { class: 'glass card pro', href: '#/pro/' + a.id },
+      H.avatar(a),
+      h('div', {},
+        h('h3', {}, a.display_name, a.verified ? h('span', { class: 'tick', title: 'Verified by Hun\u1ECDl\u00E1' }, ' \u2713 Verified') : null),
+        h('p', { class: 'mute' }, a.tagline || (a.door === 'Fitness' ? 'Fitness trainer' : 'Barber and stylist')),
+        a.rating_n ? h('p', { class: 'star' }, H.stars(a.rating), ' ', h('span', { class: 'mute' }, a.rating.toFixed(1) + ' (' + a.rating_n + ')')) : h('p', { class: 'mute' }, 'New on Hun\u1ECDl\u00E1'),
+        a.areas ? h('p', { class: 'mute' }, a.areas) : null,
+        minPrice));
+  };
+
+  /* ---------- password box (works for everyone, no email needed) ---------- */
+  H.passwordCard = function (title, onDone) {
+    const p1 = h('input', { type: 'password', autocomplete: 'new-password' }), p2 = h('input', { type: 'password', autocomplete: 'new-password' });
+    const out = h('div');
+    const btn = h('button', { class: 'btn', style: 'margin-top:12px', onclick: async () => {
+      out.replaceChildren();
+      if (p1.value.length < 8) return out.append(H.note('err', 'Your password needs at least 8 characters.'));
+      if (p1.value !== p2.value) return out.append(H.note('err', 'The two passwords do not match.'));
+      btn.disabled = true;
+      const r = await H.sb.auth.updateUser({ password: p1.value });
+      btn.disabled = false;
+      if (r.error) return out.append(H.note('err', H.authMsg(r.error)));
+      p1.value = ''; p2.value = '';
+      out.append(H.note('ok', 'Your password is changed.'));
+      if (onDone) setTimeout(onDone, 900);
+    } }, 'Save new password');
+    return h('div', { class: 'glass card', style: 'margin-top:22px;max-width:440px' }, h('h3', {}, title), H.field('New password', p1), H.field('Type it again', p2), btn, out);
+  };
+  H.authMsg = function (e) {
+    const m = String((e && e.message) || '').toLowerCase();
+    if (m.includes('invalid login')) return 'Wrong email or password. If you have not made an account yet, press Create account.';
+    if (m.includes('not confirmed')) return 'Please confirm your email first. Check your inbox and your spam folder.';
+    if (m.includes('already')) return 'This email already has an account. Press Log in, or use Forgot password.';
+    if (m.includes('rate limit') || m.includes('too many')) return 'Too many tries or emails for now. Please wait a while and try again.';
+    if (m.includes('invalid api key') || m.includes('apikey')) return 'The site key is not set up right. Please tell the Hun\u1ECDl\u00E1 team.';
+    if (m.includes('password')) return 'That password is not accepted. Use at least 8 characters.';
+    return 'Something went wrong. ' + ((e && e.message) || '');
+  };
+
+  /* ---------- map pin ---------- */
+  H.pinMap = function (holder, onPick) {
+    const box = h('div', { class: 'map' });
+    holder.append(box);
+    if (!window.L) { box.textContent = 'The map could not load. Check your internet.'; return { get: () => null }; }
+    const map = window.L.map(box).setView([6.5244, 3.3792], 11);
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '\u00A9 OpenStreetMap', maxZoom: 19 }).addTo(map);
+    let marker = null, pos = null;
+    const set = (lat, lng) => {
+      pos = { lat, lng };
+      if (marker) marker.setLatLng([lat, lng]); else marker = window.L.marker([lat, lng]).addTo(map);
+      onPick && onPick(pos);
+    };
+    map.on('click', (e) => set(e.latlng.lat, e.latlng.lng));
+    setTimeout(() => map.invalidateSize(), 250);
+    return {
+      get: () => pos,
+      locate: () => navigator.geolocation && navigator.geolocation.getCurrentPosition((p) => { map.setView([p.coords.latitude, p.coords.longitude], 15); set(p.coords.latitude, p.coords.longitude); }, () => H.toast('Could not get your location. Tap the map instead.')),
+    };
+  };
+
+  /* ---------- the booking box ---------- */
+  H.bookingBox = async function (a, items) {
+    const wrap = h('div', { class: 'glass card book' });
+    const st = H.state;
+    wrap.append(h('h3', {}, 'Book ' + a.display_name));
+    if (!st.user) {
+      wrap.append(h('p', { class: 'mute' }, 'Create a free member account first, then you can pick a time and pay.'),
+        h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/signup' }, 'Create account'), h('a', { class: 'btn ghost', href: '#/login' }, 'Log in')));
+      return wrap;
+    }
+    if (st.mine && st.mine.id === a.id) { wrap.append(h('p', { class: 'mute' }, 'This is your own page.')); return wrap; }
+    const bookable = items.filter((c) => c.price !== null);
+    if (!bookable.length) {
+      wrap.append(H.note('info', 'Prices for this door are coming soon. Booking opens as soon as they are set.'));
+      return wrap;
+    }
+    const multi = a.door === 'Stylist';
+    const picked = new Set();
+    const repeatSel = h('select', {}, h('option', { value: '1' }, 'One session'), h('option', { value: '4' }, 'Weekly for 4 weeks'), h('option', { value: '12' }, 'Weekly for 3 months'));
+    const dateSel = h('select');
+    const slotsBox = h('div', { class: 'slots' });
+    const nameIn = h('input', { value: (st.profile && st.profile.full_name) || '' });
+    const phoneIn = h('input', { value: (st.profile && st.profile.phone) || '', inputmode: 'tel' });
+    const areaIn = h('input', { placeholder: 'Street and area, for example Yaba, Lagos' });
+    const notesIn = h('textarea', { rows: '2', placeholder: 'Anything the provider should know (optional)' });
+    const out = h('div'), sum = h('div', { class: 'sum' });
+    const homeBox = h('div');
+    let slot = null, pin = null, mapCtl = null;
+
+    // services
+    const svcBox = h('div', { class: 'svc' });
+    const groups = {};
+    bookable.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+    Object.entries(groups).forEach(([g, list]) => {
+      svcBox.append(h('h4', {}, g));
+      list.forEach((c) => {
+        const id = 'c' + c.id;
+        const inp = h('input', { type: multi ? 'checkbox' : 'radio', name: 'svc', id, onchange: () => {
+          if (!multi) picked.clear();
+          if (inp.checked) picked.add(c.id); else picked.delete(c.id);
+          refresh();
+        } });
+        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(c.price))));
+      });
+    });
+    const unpriced = items.filter((c) => c.price === null);
+    if (unpriced.length) svcBox.append(h('p', { class: 'mute' }, unpriced.length + ' more service' + (unpriced.length > 1 ? 's are' : ' is') + ' coming soon.'));
+
+    // dates, next 21 days (Lagos)
+    const todayLagos = () => new Date(new Date().toLocaleString('en-US', { timeZone: H.WAT }));
+    const dayStr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const base = todayLagos();
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(base); d.setDate(base.getDate() + i);
+      dateSel.append(h('option', { value: dayStr(d) }, d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) + (i === 0 ? ' (today)' : '')));
+    }
+
+    const av = {};
+    (a.availability || []).forEach((r) => (av[r.weekday] = r));
+    const hasAv = (a.availability || []).length > 0;
+
+    async function drawSlots() {
+      slot = null; slotsBox.replaceChildren(h('span', { class: 'mute' }, 'Loading times...'));
+      const day = dateSel.value;
+      const wd = new Date(day + 'T12:00:00+01:00').getUTCDay();
+      const win = hasAv ? av[wd] : { start_hour: 8, end_hour: 20 };
+      const from = new Date(day + 'T00:00:00+01:00'), to = new Date(from.getTime() + 24 * 3600 * 1000);
+      const t = await H.sb.rpc('taken_slots', { p_artisan: a.id, p_from: from.toISOString(), p_to: to.toISOString() });
+      const taken = new Set((t.data || []).map((r) => new Date(r.slot_start).getTime()));
+      slotsBox.replaceChildren();
+      if (!win) { slotsBox.append(h('span', { class: 'mute' }, a.display_name + ' is not free on this day. Try another day.')); refresh(); return; }
+      let any = false;
+      for (let hr = win.start_hour; hr < win.end_hour; hr++) {
+        const when = new Date(day + 'T' + String(hr).padStart(2, '0') + ':00:00+01:00');
+        const label = new Date(when).toLocaleTimeString('en-GB', { timeZone: H.WAT, hour: 'numeric', minute: '2-digit', hour12: true });
+        const dead = when.getTime() < Date.now() + 3600 * 1000 || taken.has(when.getTime());
+        if (!dead) any = true;
+        const b = h('button', { type: 'button', class: 'slot' + (dead ? ' off' : ''), disabled: dead, onclick: () => {
+          slot = when; slotsBox.querySelectorAll('.slot').forEach((x) => x.classList.remove('on')); b.classList.add('on'); refresh();
+        } }, label);
+        slotsBox.append(b);
+      }
+      if (!any) slotsBox.append(h('span', { class: 'mute' }, 'No free times left on this day. Try another day.'));
+      refresh();
+    }
+
+    function totals() {
+      const chosen = bookable.filter((c) => picked.has(c.id));
+      const price = chosen.reduce((s, c) => s + c.price, 0);
+      const needsHome = chosen.some((c) => c.transport);
+      const transport = needsHome ? H.transportFee() : 0;
+      return { chosen, price, transport, needsHome, perSession: price + transport, n: parseInt(repeatSel.value, 10) };
+    }
+    function refresh() {
+      const t = totals();
+      homeBox.replaceChildren();
+      if (t.needsHome) {
+        homeBox.append(H.field('Where should we come?', areaIn), h('p', { class: 'mute' }, 'Tap the map to drop your pin, or use your location.'));
+        const holder = h('div'); homeBox.append(holder);
+        mapCtl = H.pinMap(holder, (p) => { pin = p; });
+        if (pin) { /* keep previous pin text */ }
+        homeBox.append(h('button', { type: 'button', class: 'btn ghost small', onclick: () => mapCtl && mapCtl.locate && mapCtl.locate() }, 'Use my location'));
+      }
+      sum.replaceChildren(
+        h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
+        t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
+        t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
+        h('div', { class: 'line big' }, h('span', {}, t.n > 1 ? 'Total for ' + t.n + ' sessions' : 'Total'), h('b', {}, H.money(t.perSession * t.n))));
+    }
+    // the map is only rebuilt when the home need changes
+    let lastHome = null;
+    const origRefresh = refresh;
+    refresh = function () {
+      const t = totals();
+      if (lastHome !== t.needsHome) { lastHome = t.needsHome; origRefresh(); } else {
+        sum.replaceChildren(
+          h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
+          t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
+          t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
+          h('div', { class: 'line big' }, h('span', {}, t.n > 1 ? 'Total for ' + t.n + ' sessions' : 'Total'), h('b', {}, H.money(t.perSession * t.n))));
+      }
+    };
+    dateSel.addEventListener('change', drawSlots);
+    repeatSel.addEventListener('change', refresh);
+
+    const btn = h('button', { class: 'btn big', onclick: async () => {
+      out.replaceChildren();
+      const t = totals();
+      if (!t.chosen.length) return out.append(H.note('err', 'Choose at least one service.'));
+      if (!slot) return out.append(H.note('err', 'Pick a day and a time.'));
+      if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
+      if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
+      if (t.needsHome && !areaIn.value.trim()) return out.append(H.note('err', 'Please type your street and area.'));
+      btn.disabled = true;
+      const r = await H.sb.rpc('create_booking', {
+        p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slot: slot.toISOString(), p_repeat_weeks: t.n,
+        p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: notesIn.value || '',
+      });
+      if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
+      const row = Array.isArray(r.data) ? r.data[0] : r.data;
+      H.payGroup(row.group_id, row.total, (ok, closed) => {
+        btn.disabled = false;
+        wrap.replaceChildren(
+          h('h3', {}, ok ? 'Booked and paid' : 'Booking saved, payment still needed'),
+          h('p', {}, ok ? 'Your session with ' + a.display_name + ' is confirmed for ' + H.fmtSlot(slot) + '.' : 'We are holding your time for 30 minutes. Pay from My account to confirm it.'),
+          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/me' }, 'Go to My account'), h('a', { class: 'btn ghost', href: '#/door/' + a.door }, 'Back to ' + a.door)));
+      });
+    } }, 'Book and pay');
+
+    wrap.append(h('p', { class: 'mute' }, 'Times are Lagos time (WAT). You pay now, and the money is released to ' + a.display_name + ' only after your session.'),
+      svcBox, H.field('How often', repeatSel), H.field('Day', dateSel), h('label', {}, 'Time'), slotsBox,
+      H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, btn, out);
+    drawSlots();
+    return wrap;
+  };
+
+  /* ---------- the provider editor (used by providers and the admin) ---------- */
+  H.editor = async function (a, opts) {
+    const st = H.state;
+    const e = { ...a, gallery: [...(a.gallery || [])], specialties: [...(a.specialties || [])], whatsapp: '' };
+    const picked = new Set((a.services || []).map((s) => s.catalog_id));
+    const avail = {};
+    for (let d = 0; d < 7; d++) avail[d] = null;
+    if (a.id) {
+      const [c, v] = await Promise.all([
+        H.sb.from('artisan_contacts').select('whatsapp').eq('artisan_id', a.id).maybeSingle(),
+        H.sb.from('availability').select('*').eq('artisan_id', a.id),
+      ]);
+      e.whatsapp = (c.data && c.data.whatsapp) || '';
+      (v.data || []).forEach((r) => (avail[r.weekday] = { s: r.start_hour, e: r.end_hour }));
+      if (!(v.data || []).length) for (let d = 0; d < 7; d++) avail[d] = { s: 8, e: 20 };
+    } else for (let d = 0; d < 7; d++) avail[d] = { s: 8, e: 20 };
+
+    const box = h('div', { class: 'glass card editor' });
+    const msg = h('div');
+    const inp = (k, ph, type) => h('input', { value: e[k] || '', placeholder: ph || '', type: type || 'text', oninput: (ev) => (e[k] = ev.target.value) });
+    const area = (k, ph, rows) => h('textarea', { rows: rows || 4, placeholder: ph || '', oninput: (ev) => (e[k] = ev.target.value) }, e[k] || '');
+
+    const doorSel = h('select', { disabled: !!a.id && !opts.admin, onchange: (ev) => { e.door = ev.target.value; picked.clear(); drawServices(); } }, ...H.DOORS.map((d) => h('option', { value: d, selected: d === e.door }, d === 'Fitness' ? 'Fitness door' : 'Stylist door')));
+    const thumbs = h('div', { class: 'thumbs' });
+    const drawThumbs = () => {
+      thumbs.replaceChildren();
+      if (H.safeUrl(e.photo_url)) thumbs.append(h('div', { class: 'th main' }, h('img', { src: H.safeUrl(e.photo_url) }), h('small', {}, 'Profile photo')));
+      e.gallery.forEach((u, i) => H.safeUrl(u) && thumbs.append(h('div', { class: 'th' }, h('img', { src: H.safeUrl(u) }), h('button', { type: 'button', title: 'Remove', onclick: () => { e.gallery.splice(i, 1); drawThumbs(); } }, 'x'))));
+    };
+    const needUser = () => st.user;
+    const upload = (single) => h('input', { type: 'file', accept: 'image/*', multiple: !single, onchange: async (ev) => {
+      msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading...'));
+      try { for (const f of ev.target.files) { const u = await H.uploadPhoto(f); if (single) e.photo_url = u; else e.gallery.push(u); } drawThumbs(); msg.replaceChildren(); }
+      catch (err) { msg.replaceChildren(H.note('err', H.errText(err))); }
+    } });
+
+    const svcBox = h('div', { class: 'svc' });
+    function drawServices() {
+      svcBox.replaceChildren();
+      const list = H.state.catalog.filter((c) => c.door === e.door);
+      const groups = {};
+      list.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+      Object.entries(groups).forEach(([g, items]) => {
+        svcBox.append(h('h4', {}, g));
+        items.forEach((c) => {
+          const cb = h('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => (cb.checked ? picked.add(c.id) : picked.delete(c.id)) });
+          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, c.name), h('b', {}, H.money(c.price))));
+        });
+      });
+    }
+    drawServices();
+
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const hourSel = (val, on, min) => { const s = h('select', { onchange: (ev) => on(parseInt(ev.target.value, 10)) }); for (let x = min; x <= 24; x++) s.append(h('option', { value: x, selected: x === val }, x === 24 ? 'midnight' : (x % 12 || 12) + (x < 12 ? ' am' : ' pm'))); return s; };
+    const availBox = h('div', { class: 'avail' });
+    dayNames.forEach((n, d) => {
+      const on = h('input', { type: 'checkbox', checked: !!avail[d], onchange: (ev) => { avail[d] = ev.target.checked ? { s: 8, e: 20 } : null; drawA(); } });
+      const row = h('div', { class: 'arow' });
+      const drawA = () => {
+        row.replaceChildren(h('label', { class: 'tickrow' }, on, h('span', {}, n)));
+        if (avail[d]) row.append(hourSel(avail[d].s, (v) => (avail[d].s = v), 0), h('span', { class: 'mute' }, 'to'), hourSel(avail[d].e, (v) => (avail[d].e = v), 1));
+      };
+      drawA(); availBox.append(row);
+    });
+
+    box.append(
+      h('h3', {}, a.id ? 'Edit page' : 'Create your page'),
+      H.field('Which door', doorSel, 'Fitness for trainers, Stylist for barbers and stylists.'),
+      H.field('Your name or business name', inp('display_name')),
+      H.field('Short line about you', inp('tagline', 'Example, Certified personal trainer, 5 years')),
+      H.field('About you', area('bio', 'Tell clients about your experience and training.', 6)),
+      h('div', { class: 'two' }, H.field('Years of experience', inp('years', '', 'number')), H.field('Areas you cover', inp('areas', 'Example, Lagos Mainland'))),
+      H.field('Specialties, separated by commas', h('input', { value: e.specialties.join(', '), oninput: (ev) => (e.specialties = ev.target.value.split(',').map((x) => x.trim()).filter(Boolean)) })),
+      H.field('Certification', inp('certification', 'Name of your certificate, for example NASM CPT'), 'Trainers must be certified. The Hun\u1ECDl\u00E1 team checks it and adds the Verified tick.'),
+      H.field('WhatsApp number', h('input', { value: e.whatsapp, placeholder: '08012345678', inputmode: 'tel', oninput: (ev) => (e.whatsapp = ev.target.value) }), 'Clients see it only after they book and pay.'),
+      h('h4', {}, 'Services you offer'), svcBox,
+      h('h4', {}, 'Your free hours (Lagos time)'), h('p', { class: 'mute' }, 'Clients can only book inside these hours. Once an hour is booked, nobody else can take it.'), availBox,
+      h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures of your work'), upload(false), thumbs, msg);
+    drawThumbs();
+
+    if (opts.admin) {
+      const stSel = h('select', { onchange: (ev) => (e.status = ev.target.value) }, ...['pending', 'approved', 'paused', 'rejected'].map((s) => h('option', { value: s, selected: s === e.status }, s)));
+      const ver = h('input', { type: 'checkbox', checked: !!e.verified, onchange: (ev) => (e.verified = ev.target.checked) });
+      box.append(h('h4', {}, 'Team only'), H.field('Status', stSel), h('label', { class: 'tickrow' }, ver, h('span', {}, 'Verified (certificate and ID seen)')));
+    }
+
+    const save = h('button', { class: 'btn', onclick: async () => {
+      msg.replaceChildren();
+      if (!(e.display_name || '').trim()) return msg.append(H.note('err', 'Please add your name.'));
+      if (e.door === 'Fitness' && !(e.certification || '').trim()) return msg.append(H.note('err', 'Fitness trainers must add a certification.'));
+      save.disabled = true;
+      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery };
+      if (opts.admin) { row.status = e.status || 'approved'; row.verified = !!e.verified; }
+      let id = a.id;
+      try {
+        if (id) { const r = await H.sb.from('artisans').update(row).eq('id', id); if (r.error) throw r.error; }
+        else {
+          row.created_by = st.user.id;
+          const ownerId = typeof opts.ownerId === 'function' ? opts.ownerId() : opts.ownerId;
+          row.user_id = opts.admin ? ownerId || null : st.user.id;
+          const r = await H.sb.from('artisans').insert(row).select('id').single();
+          if (r.error) throw r.error; id = r.data.id;
+        }
+        const c = await H.sb.from('artisan_contacts').upsert({ artisan_id: id, whatsapp: e.whatsapp || '' }); if (c.error) throw c.error;
+        const d1 = await H.sb.from('services').delete().eq('artisan_id', id); if (d1.error) throw d1.error;
+        if (picked.size) { const r2 = await H.sb.from('services').insert([...picked].map((cid) => ({ artisan_id: id, catalog_id: cid }))); if (r2.error) throw r2.error; }
+        const d2 = await H.sb.from('availability').delete().eq('artisan_id', id); if (d2.error) throw d2.error;
+        const rows = Object.entries(avail).filter(([, v]) => v && v.e > v.s).map(([wd, v]) => ({ artisan_id: id, weekday: +wd, start_hour: v.s, end_hour: v.e }));
+        if (rows.length) { const r3 = await H.sb.from('availability').insert(rows); if (r3.error) throw r3.error; }
+        msg.append(H.note('ok', opts.admin || a.status === 'approved' ? 'Saved.' : 'Saved. The Hun\u1ECDl\u00E1 team will check your page and approve it.'));
+        await H.loadMe();
+        if (opts.onSaved) opts.onSaved(id);
+      } catch (err) { msg.append(H.note('err', H.errText(err))); }
+      save.disabled = false;
+    } }, 'Save');
+    box.append(h('div', { class: 'row', style: 'margin-top:14px' }, save, opts.onCancel ? h('button', { class: 'btn ghost', onclick: opts.onCancel }, 'Cancel') : null), msg);
+    return box;
+  };
+})();

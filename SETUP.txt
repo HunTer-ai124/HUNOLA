@@ -1,63 +1,39 @@
-HUNOLA SETUP, STEP BY STEP
-Do one part at a time. Tell me when each part is done.
+HUNOLA v3 SETUP (do the steps in order, one at a time)
 
-PART A. THE DATABASE (Supabase)
-1. Go to supabase.com and log in.
-2. Press New project. Name it hunola. Make a database password and keep it safe on your own. Do not send it to anyone. Pick the region closest to Nigeria that you can see. Press Create.
-3. Wait about 2 minutes until the project is ready.
-4. On the left, press SQL Editor, then New query.
-5. Open the file supabase/schema.sql, copy everything, paste it into the editor, and press Run.
-6. You should see "Success". If you see a red error, take a screenshot and send it to me.
-7. On the left, press Authentication, then Sign In / Providers, then Email. Switch OFF "Confirm email" while we are testing. Press Save.
+STEP 1. Database
+ a. Open Supabase, then SQL Editor, then New query.
+ b. Open supabase/schema.sql, copy everything, paste it, press Run.
+ c. This REPLACES the old Hunola tables (they had no real data). It adds Shola with 13 prices and 14 photos.
 
-PART B. CONNECT THE SITE TO THE DATABASE
-1. In Supabase, press Project Settings (the gear), then API.
-2. Copy the Project URL.
-3. Copy the key called anon public. Do NOT copy the one called service_role.
-4. Open the file site/config.js in Notepad.
-5. Paste the URL and the anon key between the quotes, replacing the words that say PASTE. Save the file.
-6. Do not paste these two values in chat. Just do it in the file.
+STEP 2. Upload the site to GitHub
+ a. Upload everything inside the zip (the site folder, supabase folder, wrangler.jsonc) to the HUNOLA repo, commit to main.
+ b. Do NOT upload or change your own site/config.js. Yours stays.
 
-PART C. PUT THE FILES ON GITHUB
-1. On github.com press New repository. Name it hunola. Press Create.
-2. Press "uploading an existing file".
-3. Drag in everything from this folder, the site folder, the supabase folder and wrangler.jsonc.
-4. Press Commit changes.
+STEP 3. Add the Paystack public key to YOUR config.js
+ a. Open site/config.js on GitHub, press the pencil.
+ b. Add one more line inside the braces, after the anon key line (put a comma at the end of the line before it):
+    PAYSTACK_PUBLIC_KEY: 'pk_test_xxxxxxxx'
+ c. Use the TEST public key first (starts with pk_test). Never paste any key in chat.
 
-PART D. GO LIVE ON CLOUDFLARE
-1. On dash.cloudflare.com press Workers and Pages, then Create, then connect to Git.
-2. Choose your hunola repository. Keep the default settings. Press Deploy.
-3. When it finishes you get a web address ending in workers.dev. Open it. You should see the Hunọlá home page.
+STEP 4. Payment function (Supabase)
+ a. Supabase, Edge Functions, Create a new function, name it exactly: paystack
+ b. Paste the code from supabase/functions/paystack/index.ts and Deploy.
+ c. Open the function settings and turn OFF "Verify JWT".
+ d. Edge Functions, Secrets, add PAYSTACK_SECRET_KEY with your Paystack TEST secret key (starts with sk_test). You type it yourself.
 
-PART E. TELL SUPABASE YOUR WEB ADDRESS
-1. In Supabase press Authentication, then URL Configuration.
-2. Put your Cloudflare web address in Site URL. Save.
+STEP 5. Paystack webhook
+ a. Paystack dashboard, Settings, API Keys and Webhooks.
+ b. Test webhook URL: https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack
+ c. Save.
 
-PART F. MAKE YOURSELF THE ADMIN
-1. On your live site press Create account and sign up with your own email.
-2. In Supabase open SQL Editor, New query, and paste this line with your own email inside the quotes.
+STEP 6. Make yourself admin (after you sign up on the site)
+ Run in the SQL Editor with your email:
+ update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'YOUR_EMAIL_HERE');
 
-update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'your email here');
+STEP 7. Link Shola (after he signs up at #/signup)
+ update public.profiles set role='artisan' where id=(select id from auth.users where email='adedejitheophilus064@gmail.com');
+ update public.artisans set user_id=(select id from auth.users where email='adedejitheophilus064@gmail.com') where display_name='Adedeji Theophilus Shola';
 
-3. Press Run. Refresh your site. You should now see an Admin button in the top menu.
+STEP 8. Test with a test card from Paystack, then switch to the live keys when you are happy.
 
-PART G. BACKGROUND PHOTOS
-1. Read the file site/images/slides/README.txt.
-2. Add your photos to that folder on GitHub. Cloudflare updates the site by itself in about a minute.
-
-PART H. FINISH SHOLA'S PAGE
-Shola's profile and his full price list are already loaded by the database script. You only add his photos and WhatsApp.
-1. In Admin, open All providers, press Edit on Shola.
-2. Type his WhatsApp number in the WhatsApp box, with country code. Copy it from the old Irun Oba page. Use 234 then the number without the first 0.
-3. Add his profile photo and work photos. Press Save profile.
-4. Tick Verified only after you have seen proof of his training.
-
-PART I. TEST EVERYTHING
-1. Open your site in a private window. Create a member account with a different email.
-2. Open Shola's page. Tick two services, check the total, tap the map, type your area, and press Send my booking.
-3. Press the green Send on WhatsApp button and check the message has the services, total and map link.
-4. Back in Admin, open Bookings and mark it Confirmed.
-5. Copy the Join link from Admin and open it in a private window to test the provider sign up. Then approve that profile in Admin.
-
-PART J. FITNESS AND OTHER PRICES
-Fitness training starts January 2027. When you and Chicago agree the price list, open Admin, Price list, and add each service under Fitness training. Those prices then become fixed for every trainer who joins.
+NOT BUILT YET (Phase 3): live video room, health form. The sample pages are preview only.
