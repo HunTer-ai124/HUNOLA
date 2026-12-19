@@ -10,28 +10,63 @@
     Stylist: { title: 'Stylist', line: 'Barbers and stylists who come to your door. Fixed prices.', pic: 'images/slides/slide1.jpg' },
   };
 
-  /* ---------- home, two doors ---------- */
+  /* ---------- the two glass doors, click one and it swings open ---------- */
+  function doorsScene() {
+    const go = (door, leafEl) => {
+      leafEl.classList.add('open');
+      scene.classList.add('opening');
+      setTimeout(() => H.go('#/door/' + door), 1150);
+    };
+    const handle = () => h('i', { class: 'gold' });
+    const leafL = h('button', { class: 'leaf l', 'aria-label': 'Open the Fitness door', onclick: () => go('Fitness', leafL) }, handle(), h('span', { class: 'tag' }, 'FITNESS'));
+    const leafR = h('button', { class: 'leaf r', 'aria-label': 'Open the Stylist door', onclick: () => go('Stylist', leafR) }, handle(), h('span', { class: 'tag' }, 'STYLIST'));
+    const scene = h('div', { class: 'scene' },
+      h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide9.jpg)' }),
+      h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide1.jpg)' }),
+      leafL, leafR);
+    return scene;
+  }
+
+  const JOBS = [
+    { door: 'Fitness', title: 'Certified fitness trainer', lines: ['Home sessions, online training, online and physical classes, and meal plans.', 'You must hold a recognised certificate. We check it before you go live and add the Verified tick.', 'You choose your free hours. Once an hour is booked, nobody else can take it.', 'Online sessions let you train clients anywhere, with no transport.'] },
+    { door: 'Stylist', title: 'Barber or stylist', lines: ['Haircuts, colour, braids, cornrow, locs and more at fixed Hun\u1ECDl\u00E1 prices.', 'Show your best work with your own photo gallery.', 'Home visits come with a fixed transport fare paid fully to you.', 'Build your name with ratings and reviews from real clients.'] },
+  ];
+
   P.home = async function () {
     const v = view();
     v.append(h('section', { class: 'hero' },
       h('h1', {}, 'Two doors. One name you can trust.'),
-      h('p', { class: 'lead' }, 'Hun\u1ECDl\u00E1 means open doors. Step through the one you need, see the price first, pick a time that is really free, and pay safely.')));
-    const doors = h('div', { class: 'doors' });
-    H.DOORS.forEach((d) => {
-      const info = DOOR_INFO[d];
-      doors.append(h('a', { class: 'glass door', href: '#/door/' + d },
-        h('img', { src: info.pic, alt: '' }), h('div', { class: 'dtxt' }, h('h2', {}, info.title), h('p', {}, info.line), h('span', { class: 'btn small' }, 'Open the ' + d + ' door'))));
-    });
-    v.append(doors);
-    v.append(h('section', { class: 'glass card steps' },
-      h('h3', {}, 'How it works'),
-      h('ol', {}, h('li', {}, 'Open a door and pick a provider.'), h('li', {}, 'Choose the service and a free time. Once booked, nobody else can take that time.'), h('li', {}, 'Pay on the page. Your money is released to the provider only after your session.'), h('li', {}, 'Rate the session so the next client knows who is great.'))));
+      h('p', { class: 'lead' }, 'Hun\u1ECDl\u00E1 means open doors. Choose a door, tap it, and step inside.')));
+    v.append(doorsScene(), h('p', { class: 'hint' }, 'Tap the left door for Fitness or the right door for Stylist'));
+    v.append(h('div', { class: 'two-btn' }, h('a', { class: 'btn', href: '#/door/Fitness' }, 'Open the Fitness door'), h('a', { class: 'btn', href: '#/door/Stylist' }, 'Open the Stylist door')));
+
+    v.append(h('section', { class: 'glass card about' },
+      h('h2', {}, 'About Hun\u1ECDl\u00E1'),
+      h('p', {}, 'Hun\u1ECDl\u00E1 is a Yoruba word that means open doors. We open doors for two groups of people. Clients who want a certified trainer or a skilled barber or stylist without the guesswork. And professionals who want steady clients and a safe way to get paid.'),
+      h('div', { class: 'three' },
+        h('div', {}, h('h4', {}, 'See the price first'), h('p', { class: 'mute' }, 'Prices are fixed and shown before you book. Home visits add one clear transport fare. Online sessions add none.')),
+        h('div', {}, h('h4', {}, 'Book a time that is really free'), h('p', { class: 'mute' }, 'You only see free hours. Once an hour is booked, nobody else can take it.')),
+        h('div', {}, h('h4', {}, 'Pay safely'), h('p', { class: 'mute' }, 'You pay on the page. Your provider is paid after the session is done, then you rate it.')))));
+
+    v.append(h('section', { class: 'steps glass card' }, h('h3', {}, 'How it works'),
+      h('ol', {}, h('li', {}, 'Open a door and pick a provider.'), h('li', {}, 'Choose the service and a free time.'), h('li', {}, 'Pay on the page.'), h('li', {}, 'Enjoy the session, then confirm and rate it.'))));
+
+    const jobs = h('section', { class: 'jobs' }, h('h2', { class: 'white' }, 'We are looking for you'),
+      h('p', { class: 'white' }, 'Hun\u1ECDl\u00E1 is opening in Lagos. Join as one of our first providers.'));
+    const jg = h('div', { class: 'grid2' });
+    JOBS.forEach((j) => jg.append(h('div', { class: 'glass card job' }, h('span', { class: 'badge' }, j.door + ' door'), h('h3', {}, j.title),
+      h('ul', {}, j.lines.map((l) => h('li', {}, l))),
+      h('h4', {}, 'How you earn'), h('p', { class: 'mute' }, 'You keep the service price after the Hun\u1ECDl\u00E1 commission, plus the full transport fare on home visits. Your wallet is paid every weekend.'),
+      h('a', { class: 'btn', href: '#/join' }, 'Create my profile'))));
+    jobs.append(jg);
+    v.append(jobs);
+
     const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
       h('div', { class: 'chips static' }, ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning'].map((x) => h('span', { class: 'chip' }, x + ' \u00B7 coming soon'))),
       h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
     const name = h('input', { placeholder: 'Your name' }), phone = h('input', { placeholder: 'Phone number', inputmode: 'tel' }), what = h('input', { placeholder: 'What needs fixing, for example a leaking tap' });
     const out = h('div');
-    soon.append(h('div', { class: 'two' }, name, phone), what, h('button', { class: 'btn ghost', onclick: async () => {
+    soon.append(h('div', { class: 'two' }, name, phone), what, h('button', { class: 'btn ghost', style: 'margin-top:8px', onclick: async () => {
       out.replaceChildren();
       if (!name.value.trim() || !what.value.trim()) return out.append(H.note('err', 'Please add your name and the problem.'));
       const r = await H.sb.from('waitlist').insert({ name: name.value.trim(), phone: phone.value.trim(), service: what.value.trim(), user_id: H.state.user ? H.state.user.id : null });
@@ -41,49 +76,48 @@
     v.append(soon);
   };
 
-  /* ---------- a door ---------- */
+  /* ---------- inside a door, the corner of a room, red wall and blue wall ---------- */
+  function frame(a) {
+    return h('a', { class: 'frame', href: '#/pro/' + a.id },
+      h('div', { class: 'fimg' }, H.safeUrl(a.photo_url) ? h('img', { src: H.safeUrl(a.photo_url), alt: a.display_name }) : (H.safeUrl((a.gallery || [])[0]) ? h('img', { src: H.safeUrl(a.gallery[0]), alt: a.display_name }) : h('div', { class: 'avatar ph' }, a.display_name.charAt(0)))),
+      h('h3', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified') : null,
+      h('p', { class: 'mute' }, a.tagline || ''),
+      a.rating_n ? h('p', { class: 'star' }, H.stars(a.rating), ' ', h('span', { class: 'mute' }, a.rating.toFixed(1))) : null,
+      h('span', { class: 'btn small' }, 'See profile and book'));
+  }
+
   P.door = async function (door) {
     if (!H.DOORS.includes(door)) return view().append(H.note('err', 'We could not find that door.'));
     const v = view(), info = DOOR_INFO[door];
-    v.append(h('section', { class: 'hero small' }, h('h1', {}, info.title), h('p', { class: 'lead' }, info.line)));
     const items = H.state.catalog.filter((c) => c.door === door);
-    const priceBox = h('section', { class: 'glass card' }, h('h3', {}, 'What we offer'));
+    v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'));
+
+    const left = h('div', { class: 'wall red' }, h('h2', { class: 'wtitle' }, door === 'Fitness' ? 'Our trainers' : 'Our stylists'));
+    const right = h('div', { class: 'wall blue' }, h('h2', { class: 'wtitle' }, 'Price list'));
+    const board = h('div', { class: 'board' });
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, list]) => {
-      priceBox.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price)))));
-    });
-    const anyHome = items.some((c) => c.transport);
-    if (anyHome) priceBox.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + ' per visit. Online classes and online training have no transport fare.'));
-    v.append(priceBox);
-    if (door === 'Fitness') v.append(h('section', { class: 'glass card' }, h('h3', {}, 'Coming soon'), h('p', {}, 'Live video sessions right on this page, a body check and health form before your first session, and trainers who are free right now. '), h('a', { class: 'btn ghost small', href: '#/preview/call' }, 'See a sample of the live session room'), ' ', h('a', { class: 'btn ghost small', href: '#/preview/health' }, 'See a sample of the health form')));
+    Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    if (!items.length) board.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
+    if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
+    right.append(board);
 
-    const holder = h('section', {}, h('h3', {}, 'Providers'));
-    v.append(holder);
-    try {
-      const list = await H.loadProviders(door);
-      if (door === 'Fitness') {
-        const kinds = ['all', 'home', 'online', 'online_class', 'physical_class', 'mealplan'];
-        const bar = h('div', { class: 'chips' }), grid = h('div', { class: 'grid' });
-        const draw = (k) => {
-          bar.replaceChildren(...kinds.map((x) => h('button', { class: 'chip' + (x === k ? ' on' : ''), onclick: () => draw(x) }, x === 'all' ? 'All' : H.KIND_LABEL[x])));
-          grid.replaceChildren();
-          const ids = new Set(items.filter((c) => k === 'all' || c.kind === k).map((c) => c.id));
-          const shown = list.filter((a) => a.services.some((s) => ids.has(s.catalog_id)));
-          if (!shown.length) grid.append(h('p', { class: 'mute' }, 'No providers here yet. Trainers are joining every week.'));
-          shown.forEach((a) => grid.append(H.providerCard(a)));
-        };
-        holder.append(bar, grid); draw('all');
-      } else {
-        const grid = h('div', { class: 'grid' });
-        if (!list.length) grid.append(h('p', { class: 'mute' }, 'No providers here yet. We are adding people every week.'));
-        list.forEach((a) => grid.append(H.providerCard(a)));
-        holder.append(grid);
-      }
-    } catch (e) {
-      holder.append(H.note('err', 'We could not load providers. ' + H.errText(e)));
+    const frames = h('div', { class: 'frames' });
+    left.append(frames);
+    const room = h('section', { class: 'room' }, left, right, h('div', { class: 'floor' }));
+    v.append(h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, info.title + ' door'), h('p', { class: 'roomline' }, info.line), room));
+
+    let list = [];
+    try { list = await H.loadProviders(door); }
+    catch (e) { frames.append(H.note('err', 'We could not load providers. ' + H.errText(e))); }
+    if (door === 'Fitness') {
+      frames.append(h('a', { class: 'frame create', href: '#/join' }, h('div', { class: 'plus' }, '+'), h('h3', {}, 'Create your profile'), h('p', { class: 'mute' }, 'Certified trainer? Hang your profile on this wall and start getting clients.'), h('span', { class: 'btn small' }, 'Create profile')));
     }
-    holder.append(h('p', { class: 'mute' }, 'Are you a ' + (door === 'Fitness' ? 'certified trainer' : 'barber or stylist') + '? ', h('a', { href: '#/join' }, 'Join Hun\u1ECDl\u00E1')));
+    list.forEach((a) => frames.append(frame(a)));
+    if (!list.length && door === 'Stylist') frames.append(h('p', { class: 'mute' }, 'Stylists are joining soon.'));
+    if (door === 'Stylist') frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
+
+    if (door === 'Fitness') v.append(h('section', { class: 'glass card' }, h('h3', {}, 'Coming soon'), h('p', {}, 'Live video sessions right on this page, a body check and health form before your first session, and trainers who are free right now.'), h('a', { class: 'btn ghost small', href: '#/preview/call' }, 'Sample of the live session room'), ' ', h('a', { class: 'btn ghost small', href: '#/preview/health' }, 'Sample of the health form')));
   };
 
   /* ---------- a provider's page ---------- */

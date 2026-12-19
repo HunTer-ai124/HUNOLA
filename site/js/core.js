@@ -2,6 +2,8 @@
 (function () {
   const H = (window.H = {});
   const cfg = window.HUNOLA || {};
+  // keep only the web address (https://xxxx.supabase.co), cut any extra path someone pasted by mistake
+  try { cfg.SUPABASE_URL = new URL(String(cfg.SUPABASE_URL || '').trim()).origin; } catch (e) { /* needSetup handles it */ }
   H.cfg = cfg;
   H.needSetup = !cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes('PASTE') || !cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_ANON_KEY.includes('PASTE');
   H.sb = H.needSetup ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);

@@ -101,3 +101,43 @@ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e4e8f0;vertical-
 .timer{font-weight:700}
 ol,ul{padding-left:22px}
 .back{display:inline-block;margin:6px 0;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+/* ---- doors ---- */
+.scene{position:relative;aspect-ratio:1448/1086;max-width:760px;margin:10px auto;perspective:1500px;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);background:#000}
+.scene .inside{position:absolute;top:6%;bottom:4%;width:42%;background-size:cover;background-position:center}
+.scene .inside.l{left:8%}.scene .inside.r{right:8%}
+.leaf{position:absolute;top:0;height:100%;width:50%;border:0;padding:0;cursor:pointer;background:url(images/doors.jpg) no-repeat;background-size:200% 100%;transition:transform 1.1s cubic-bezier(.5,.1,.3,1),filter .3s;backface-visibility:hidden}
+.leaf.l{left:0;background-position:0 0;transform-origin:left center}
+.leaf.r{left:50%;background-position:100% 0;transform-origin:right center}
+.leaf:hover{filter:brightness(1.18)}
+.leaf.l.open{transform:rotateY(-82deg)}
+.leaf.r.open{transform:rotateY(82deg)}
+.scene.opening .leaf:not(.open){opacity:.0;transition:opacity 1s}
+.gold{position:absolute;top:38%;height:32%;width:2.2%;border-radius:99px;background:linear-gradient(90deg,#8a6414,#ffe28a 40%,#d9a520 60%,#7a5510);box-shadow:0 0 10px #f5c542aa,0 2px 6px #000a}
+.leaf.l .gold{right:7%}.leaf.r .gold{left:7%}
+.leaf .tag{position:absolute;bottom:6%;left:0;right:0;color:#fff;font-weight:800;letter-spacing:.2em;text-shadow:0 2px 8px #000;font-size:clamp(.7rem,2vw,1.1rem)}
+.hint{text-align:center;color:#fff;text-shadow:0 2px 8px #000}
+.two-btn{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.about h2{margin-top:0}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.white{color:#fff;text-shadow:0 2px 8px #000}
+.jobs{margin:26px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.badge{background:var(--gold);color:#3a2500;font-weight:800;border-radius:99px;padding:2px 12px;font-size:.8rem}
+/* ---- the room, red wall and blue wall meeting at a corner ---- */
+.roomwrap{animation:land 1s ease-out both}
+@keyframes land{from{opacity:0;transform:scale(1.25) translateY(10px)}to{opacity:1;transform:none}}
+.roomtitle{color:#fff;text-shadow:0 2px 12px #000;margin:4px 0}.roomline{color:#fff;text-shadow:0 2px 8px #000;margin:0 0 12px}
+.room{display:grid;grid-template-columns:1fr 1fr;position:relative;perspective:1600px;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.55);padding-bottom:46px;background:#222}
+.wall{padding:18px 18px 30px;min-height:420px;position:relative}
+.wall.red{background:linear-gradient(100deg,#8e1220,#c42335 70%,#a3182a);transform:rotateY(5deg);transform-origin:right center;box-shadow:inset -30px 0 40px #0006}
+.wall.blue{background:linear-gradient(80deg,#1b3f8f,#2f5fc4 30%,#1f4aa6);transform:rotateY(-5deg);transform-origin:left center;box-shadow:inset 30px 0 40px #0006}
+.wtitle{color:#fff;text-shadow:0 2px 6px #0008;text-align:center}
+.floor{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(#5a3a1c,#2d1b0b)}
+.frames{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.frame{display:block;background:#fff;border:8px solid #c9a24a;box-shadow:0 0 0 3px #7a5a18,0 10px 24px #0008;border-radius:4px;padding:12px;text-align:center;text-decoration:none;color:var(--ink);transition:transform .2s}
+.frame:hover{transform:translateY(-4px) scale(1.02)}
+.frame h3{margin:8px 0 2px}.fimg img,.fimg .avatar{width:130px;height:130px;border-radius:50%;object-fit:cover;margin:0 auto;display:block}
+.frame.create{border-style:dashed;background:#fffbea}.frame.create.small{padding:10px}
+.plus{font-size:3.4rem;font-weight:800;color:#c9a24a;line-height:1}
+.board{background:rgba(255,255,255,.93);border:8px solid #c9a24a;border-radius:4px;padding:10px 14px;box-shadow:0 10px 24px #0008}
+@media(max-width:800px){.room{grid-template-columns:1fr}.wall.red,.wall.blue{transform:none;box-shadow:none;min-height:0}}
