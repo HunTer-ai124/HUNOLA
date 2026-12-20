@@ -113,7 +113,7 @@
   H.verifyPayment = async function (reference, done) {
     try {
       const { data } = await H.sb.auth.getSession();
-      const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/paystack', {
+      const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/quick-task', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token, apikey: cfg.SUPABASE_ANON_KEY },
         body: JSON.stringify({ reference }),
