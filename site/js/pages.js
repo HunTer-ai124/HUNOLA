@@ -312,7 +312,7 @@
         if (unpaid.length) {
           const out = h('div');
           card.append(h('div', { class: 'row' },
-            h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total) + ' now'),
+            h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total + H.payFee(total)) + ' now (includes ' + H.money(H.payFee(total)) + ' processing fee)'),
             h('button', { class: 'btn ghost small', onclick: async () => { for (const b of unpaid) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel unpaid')),
             h('p', { class: 'mute' }, 'Unpaid times are held for 30 minutes.'), out);
         }

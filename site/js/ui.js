@@ -8,6 +8,22 @@
     Element.prototype[m] = function (...kids) { return orig.apply(this, kids.filter((k) => k !== null && k !== undefined && k !== false)); };
   });
 
+  /* ---------- payment processing fee, paid by the client on top of the price ---------- */
+  // Paystack takes about 1.5 percent plus 100 naira (the 100 is skipped under 2,500, and the fee stops at 2,000).
+  // We add a fee so that the full price still arrives after Paystack takes its cut.
+  H.payFee = function (total) {
+    if (!total || total <= 0) return 0;
+    let fee;
+    if (total < 2500) fee = Math.ceil(total / 0.985 - total);      // small payment, no 100 naira
+    else fee = Math.ceil((total + 100) / 0.985 - total);           // normal payment
+    return Math.min(fee, 2000);                                   // Paystack never charges more than 2,000
+  };
+  // wrap the payment window so it always charges price plus fee
+  const payWithoutFee = H.payGroup;
+  H.payGroup = function (groupId, total, done) {
+    return payWithoutFee(groupId, total + H.payFee(total), done);
+  };
+
 
   /* ---------- background slides, sharp photo over a blurred copy ---------- */
   H.startSlides = function () {
@@ -267,7 +283,9 @@
         h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
         t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
         t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
-        h('div', { class: 'line big' }, h('span', {}, t.n > 1 ? 'Total for ' + t.n + ' sessions' : 'Total'), h('b', {}, H.money(t.perSession * t.n))));
+        h('div', { class: 'line' }, h('span', {}, t.n > 1 ? 'Sessions total' : 'Price'), h('b', {}, H.money(t.perSession * t.n))),
+        h('div', { class: 'line' }, h('span', {}, 'Payment processing fee'), h('b', {}, H.money(H.payFee(t.perSession * t.n)))),
+        h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(t.perSession * t.n + H.payFee(t.perSession * t.n)))));
     }
     // the map is built once, right away, so clients always see it
     homeBox.append(h('h4', {}, 'Where should the stylist come?'),
