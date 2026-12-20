@@ -127,7 +127,7 @@
     return h('div', {}, h('p', { class: 'mute' }, 'The last 7 days. Use it every weekend to see what we earned and what to improve.'),
       h('div', { class: 'stats' }, stat('Paid bookings', paid.length), stat('Money in', H.money(sum(paid, (x) => x.total))), stat('Hun\u1ECDl\u00E1 commission', H.money(sum(paid, (x) => x.platform_fee))), stat('Paid out to providers', H.money(-sum(w.data.filter((x) => x.kind === 'payout'), (x) => x.amount))), stat('Average rating', rated.length ? (sum(rated, (x) => x.rating) / rated.length).toFixed(1) : 'none yet'), stat('Unpaid or cancelled', b.data.length - paid.length)),
       h('div', { class: 'glass card' }, h('h4', {}, 'Busiest providers'), ranked.length ? ranked.map(([n, c]) => h('div', { class: 'line' }, h('span', {}, n), h('b', {}, c + ' booking' + (c > 1 ? 's' : '')))) : h('p', { class: 'mute' }, 'No paid bookings this week.')),
-      h('p', { class: 'mute' }, 'Commission here is Hun\u1ECDl\u00E1\u2019s share before Paystack\u2019s own fee (about 1.5 percent plus a small fixed fee on each payment).'));
+      h('p', { class: 'mute' }, 'Commission here is Hun\u1ECDl\u00E1\u2019s share of the session price. The Paystack fee is paid by the client on top, so it does not come out of this.'));
   };
   const stat = (n, v) => h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, String(v)), h('div', { class: 'mute' }, n));
 

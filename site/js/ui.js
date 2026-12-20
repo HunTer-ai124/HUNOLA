@@ -24,6 +24,44 @@
     return payWithoutFee(groupId, total + H.payFee(total), done);
   };
 
+  /* ---------- pictures and videos ---------- */
+  H.isVideo = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u || ''));
+  const VIDEO_MAX_MB = 50;   // the free Supabase plan stops files bigger than this
+  H.uploadMedia = async function (file) {
+    const isVid = (file.type || '').startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name || '');
+    if (!isVid) return H.uploadPhoto(file);
+    if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error('That video is bigger than ' + VIDEO_MAX_MB + ' MB. Trim it or compress it, then try again.');
+    const ext = ((file.name || '').split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = H.state.user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+    const r = await H.sb.storage.from('photos').upload(path, file, { contentType: file.type || 'video/mp4' });
+    if (r.error) throw r.error;
+    return H.sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+  };
+  // one piece of media, picture or video
+  H.mediaEl = function (u, alt) {
+    const url = H.safeUrl(u); if (!url) return null;
+    if (H.isVideo(url)) return h('video', { src: url, controls: true, preload: 'metadata', playsinline: true, class: 'vid' });
+    return h('img', { src: url, alt: alt || '', loading: 'lazy' });
+  };
+
+  // call the Hunola function (same one that confirms payments) for emails
+  const FN = 'quick-task';   // the name your Supabase function has
+  H.callFn = async function (body) {
+    try {
+      const sess = await H.sb.auth.getSession();
+      const base = new URL(window.HUNOLA.SUPABASE_URL).origin;
+      const res = await fetch(base + '/functions/v1/' + FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.data.session.access_token, apikey: window.HUNOLA.SUPABASE_ANON_KEY }, body: JSON.stringify(body) });
+      return await res.json().catch(() => ({}));
+    } catch (e) { return { ok: false }; }
+  };
+  // sends a client to the health form first if they have not filled it in. Returns true when they are ready.
+  H.healthReady = async function (out) {
+    const hf = await H.sb.from('health_forms').select('member_id').eq('member_id', H.state.user.id).maybeSingle();
+    if (hf.data) return true;
+    out.replaceChildren(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe.'), h('a', { class: 'btn small', href: '#/health' }, 'Open the health form'));
+    return false;
+  };
+
 
   /* ---------- background slides, sharp photo over a blurred copy ---------- */
   H.startSlides = function () {
@@ -306,6 +344,10 @@
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
+      if (a.door === 'Fitness') {
+        const hf = await H.sb.from('health_forms').select('member_id').eq('member_id', st.user.id).maybeSingle();
+        if (!hf.data) return out.append(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe.'), h('a', { class: 'btn small', href: '#/health' }, 'Open the health form'));
+      }
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking', {
         p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slot: slot.toISOString(), p_repeat_weeks: t.n,
@@ -356,12 +398,12 @@
     const drawThumbs = () => {
       thumbs.replaceChildren();
       if (H.safeUrl(e.photo_url)) thumbs.append(h('div', { class: 'th main' }, h('img', { src: H.safeUrl(e.photo_url) }), h('small', {}, 'Profile photo')));
-      e.gallery.forEach((u, i) => H.safeUrl(u) && thumbs.append(h('div', { class: 'th' }, h('img', { src: H.safeUrl(u) }), h('button', { type: 'button', title: 'Remove', onclick: () => { e.gallery.splice(i, 1); drawThumbs(); } }, 'x'))));
+      e.gallery.forEach((u, i) => H.safeUrl(u) && thumbs.append(h('div', { class: 'th' }, H.isVideo(u) ? h('video', { src: H.safeUrl(u) + '#t=0.5', muted: true, preload: 'metadata' }) : h('img', { src: H.safeUrl(u) }), h('button', { type: 'button', title: 'Remove', onclick: () => { e.gallery.splice(i, 1); drawThumbs(); } }, 'x'))));
     };
     const needUser = () => st.user;
-    const upload = (single) => h('input', { type: 'file', accept: 'image/*', multiple: !single, onchange: async (ev) => {
+    const upload = (single, withVideo) => h('input', { type: 'file', accept: withVideo ? 'image/*,video/*' : 'image/*', multiple: !single, onchange: async (ev) => {
       msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading...'));
-      try { for (const f of ev.target.files) { const u = await H.uploadPhoto(f); if (single) e.photo_url = u; else e.gallery.push(u); } drawThumbs(); msg.replaceChildren(); }
+      try { for (const f of ev.target.files) { const u = await H.uploadMedia(f); if (single) e.photo_url = u; else e.gallery.push(u); } drawThumbs(); msg.replaceChildren(); }
       catch (err) { msg.replaceChildren(H.note('err', H.errText(err))); }
     } });
 
@@ -411,7 +453,7 @@
       h('h4', {}, 'Your social media'), h('p', { class: 'mute' }, 'Add any you use. A link or just your handle is fine. Clients can follow you from your page.'),
       ...H.SOCIALS.map(([k, name]) => H.field(name, h('input', { value: (e.socials || {})[k] || '', placeholder: name === 'X' ? '@yourhandle' : '@yourhandle or link', oninput: (ev) => { e.socials = { ...(e.socials || {}), [k]: ev.target.value }; } }))),
       h('h4', {}, 'Where are you based?'), h('p', { class: 'mute' }, 'Tap the map to drop a pin where you usually start from. Clients see this area on your page when they book a home visit.'), baseMapBox,
-      h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures of your work'), upload(false), thumbs, msg);
+      h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures and videos of your work. Videos can be up to 50 MB each, mp4 works best. Only post a client\u2019s before and after photos or videos with their agreement.'), upload(false, true), thumbs, msg);
     drawThumbs();
 
     if (opts.admin) {

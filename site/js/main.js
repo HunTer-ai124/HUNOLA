@@ -19,11 +19,14 @@
         case 'door': return await P.door(decodeURIComponent(parts[1] || ''));
         case 'pro': { const [pid, qs] = (parts[1] || '').split('?'); return await P.pro(pid, new URLSearchParams(qs || '').get('svc')); }
         case 'login': return P.login();
-        case 'signup': return P.signup();
+        case 'signup': return P.signup(decodeURIComponent(parts[1] || ''));
         case 'join': return P.join();
         case 'forgot': return P.forgot();
         case 'reset': return P.reset();
         case 'me': return await P.me();
+        case 'health': return await P.health();
+        case 'class': return await P.class(parts[1] || '');
+        case 'room': return await P.room(parts[1] || '');
         case 'admin': return await P.admin();
         case 'preview': return P.preview(parts[1]);
         default: return v.append(H.note('err', 'We could not find that page.'), h('a', { class: 'btn', href: '#/' }, 'Go home'));
