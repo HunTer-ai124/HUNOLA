@@ -105,7 +105,7 @@
   };
 
   /* ---------- the booking box ---------- */
-  H.bookingBox = async function (a, items) {
+  H.bookingBox = async function (a, items, preselect) {
     const wrap = h('div', { class: 'glass card book' });
     const st = H.state;
     wrap.append(h('h3', {}, 'Book ' + a.display_name));
@@ -141,7 +141,7 @@
       svcBox.append(h('h4', {}, g));
       list.forEach((c) => {
         const id = 'c' + c.id;
-        const inp = h('input', { type: multi ? 'checkbox' : 'radio', name: 'svc', id, onchange: () => {
+        const inp = h('input', { type: multi ? 'checkbox' : 'radio', name: 'svc', id, checked: c.id === preselect, onchange: () => {
           if (!multi) picked.clear();
           if (inp.checked) picked.add(c.id); else picked.delete(c.id);
           refresh();
@@ -149,6 +149,7 @@
         svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(c.price))));
       });
     });
+    if (preselect && bookable.some((c) => c.id === preselect)) picked.add(preselect);
     const unpriced = items.filter((c) => c.price === null);
     if (unpriced.length) svcBox.append(h('p', { class: 'mute' }, unpriced.length + ' more service' + (unpriced.length > 1 ? 's are' : ' is') + ' coming soon.'));
 

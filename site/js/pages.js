@@ -97,9 +97,17 @@
     const board = h('div', { class: 'board' });
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    const drawBoard = (proId) => {
+      board.replaceChildren();
+      if (proId) board.append(h('p', { class: 'mute' }, 'Tap a service to pick it and book.'));
+      Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => {
+        const bookable = proId && c.price !== null;
+        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#/pro/' + proId + '?svc=' + c.id : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price) + (bookable ? '  \u203A' : '')));
+      })));
+      if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
+    };
+    drawBoard(null);
     if (!items.length) board.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
-    if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     right.append(board);
 
     const frames = h('div', { class: 'frames' });
@@ -114,6 +122,7 @@
       frames.append(h('a', { class: 'frame create', href: '#/join' }, h('div', { class: 'plus' }, '+'), h('h3', {}, 'Create your profile'), h('p', { class: 'mute' }, 'Certified trainer? Hang your profile on this wall and start getting clients.'), h('span', { class: 'btn small' }, 'Create profile')));
     }
     list.forEach((a) => frames.append(frame(a)));
+    if (list.length) drawBoard(list[0].id);
     if (!list.length && door === 'Stylist') frames.append(h('p', { class: 'mute' }, 'Stylists are joining soon.'));
     if (door === 'Stylist') frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
 
@@ -121,7 +130,7 @@
   };
 
   /* ---------- a provider's page ---------- */
-  P.pro = async function (id) {
+  P.pro = async function (id, svc) {
     const v = view();
     const r = await H.sb.from('artisans').select('*, services(catalog_id), availability(*)').eq('id', id).maybeSingle();
     if (r.error || !r.data) return v.append(H.note('err', 'We could not find this provider.'));
@@ -150,7 +159,7 @@
     if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => h('img', { src: H.safeUrl(u), alt: 'Work by ' + a.display_name, loading: 'lazy' })))));
     if (rs.length) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
     const right = h('div', { class: 'col' });
-    right.append(await H.bookingBox(a, items));
+    right.append(await H.bookingBox(a, items, svc));
     v.append(h('div', { class: 'cols' }, left, right));
   };
 

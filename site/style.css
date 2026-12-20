@@ -141,3 +141,5 @@ ol,ul{padding-left:22px}
 .plus{font-size:3.4rem;font-weight:800;color:#c9a24a;line-height:1}
 .board{background:rgba(255,255,255,.93);border:8px solid #c9a24a;border-radius:4px;padding:10px 14px;box-shadow:0 10px 24px #0008}
 @media(max-width:800px){.room{grid-template-columns:1fr}.wall.red,.wall.blue{transform:none;box-shadow:none;min-height:0}}
+.line.pick{text-decoration:none;color:var(--ink);cursor:pointer;border-radius:8px;padding:8px 6px}
+.line.pick:hover{background:#e8eefb}
