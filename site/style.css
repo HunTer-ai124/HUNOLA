@@ -133,7 +133,7 @@ ol,ul{padding-left:22px}
 .wall.blue{background:linear-gradient(80deg,#1b3f8f,#2f5fc4 30%,#1f4aa6);transform:rotateY(-5deg);transform-origin:left center;box-shadow:inset 30px 0 40px #0006}
 .wtitle{color:#fff;text-shadow:0 2px 6px #0008;text-align:center}
 .floor{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(#5a3a1c,#2d1b0b)}
-.frames{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.frames{display:grid;align-items:start;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 .frame{display:block;background:#fff;border:8px solid #c9a24a;box-shadow:0 0 0 3px #7a5a18,0 10px 24px #0008;border-radius:4px;padding:12px;text-align:center;text-decoration:none;color:var(--ink);transition:transform .2s}
 .frame:hover{transform:translateY(-4px) scale(1.02)}
 .frame h3{margin:8px 0 2px}.fimg img,.fimg .avatar{width:130px;height:130px;border-radius:50%;object-fit:cover;margin:0 auto;display:block}

@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['bookings', 'Bookings'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -73,6 +73,14 @@
         if (x.error) return out.append(H.note('err', H.errText(x.error))); await H.loadBasics(); redraw();
       } }, 'Add'), out));
     return w;
+  };
+
+  T.signups = async function () {
+    const r = await H.sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(300);
+    if (r.error) throw r.error;
+    if (!r.data.length) return h('p', { class: 'mute' }, 'Nobody has signed up yet.');
+    return h('div', {}, h('p', { class: 'mute' }, r.data.length + ' people registered, newest first.'),
+      table(['Date', 'Name', 'Email', 'Phone', 'Type'], r.data.map((p) => [H.fmtDate(p.created_at), p.full_name || '', p.email || '', p.phone || '', p.role])));
   };
 
   T.bookings = async function (redraw) {

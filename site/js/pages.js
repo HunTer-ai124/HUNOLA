@@ -36,13 +36,13 @@
     const v = view();
     v.append(h('section', { class: 'hero' },
       h('h1', {}, 'Two doors. One name you can trust.'),
-      h('p', { class: 'lead' }, 'Hun\u1ECDl\u00E1 means open doors. Choose a door, tap it, and step inside.')));
+      h('p', { class: 'lead' }, 'Hair, fitness and lifestyle, done properly. Choose a door, tap it, and step inside.')));
     v.append(doorsScene(), h('p', { class: 'hint' }, 'Tap the left door for Fitness or the right door for Stylist'));
     v.append(h('div', { class: 'two-btn' }, h('a', { class: 'btn', href: '#/door/Fitness' }, 'Open the Fitness door'), h('a', { class: 'btn', href: '#/door/Stylist' }, 'Open the Stylist door')));
 
     v.append(h('section', { class: 'glass card about' },
       h('h2', {}, 'About Hun\u1ECDl\u00E1'),
-      h('p', {}, 'Hun\u1ECDl\u00E1 is a Yoruba word that means open doors. We open doors for two groups of people. Clients who want a certified trainer or a skilled barber or stylist without the guesswork. And professionals who want steady clients and a safe way to get paid.'),
+      h('p', {}, 'Hun\u1ECDl\u00E1 brings hair, fitness and lifestyle professionals and their clients together in one trusted place. Every trainer is certified, every price is fixed and shown up front, and every booking is secured before the session starts. Clients get quality without the guesswork. Professionals get steady bookings and a reliable way to get paid.'),
       h('div', { class: 'three' },
         h('div', {}, h('h4', {}, 'See the price first'), h('p', { class: 'mute' }, 'Prices are fixed and shown before you book. Home visits add one clear transport fare. Online sessions add none.')),
         h('div', {}, h('h4', {}, 'Book a time that is really free'), h('p', { class: 'mute' }, 'You only see free hours. Once an hour is booked, nobody else can take it.')),
@@ -239,7 +239,8 @@
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
     await memberBookings(v);
-    v.append(H.passwordCard('Change my password'));
+    const pw = h('div');
+    v.append(h('p', { style: 'margin-top:26px' }, h('a', { href: '#', class: 'back', onclick: (e) => { e.preventDefault(); if (pw.childNodes.length) pw.replaceChildren(); else pw.append(H.passwordCard('Change my password')); } }, 'Account settings, change password')), pw);
   };
 
   async function memberBookings(v) {
