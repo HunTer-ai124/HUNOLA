@@ -5,4 +5,4 @@ window.HUNOLA = {
   SUPABASE_URL: "https://tugtkiitaiczevejyevp.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_Xuri0TnTocafMZ36MDIAFQ_7U_VaYfI",
 PAYSTACK_PUBLIC_KEY: "pk_test_ff018b41cd56ccce9f634868b2274e52c6702f0b"
-];
+};
