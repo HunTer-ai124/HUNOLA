@@ -3,6 +3,6 @@
 // The anon key is meant to be public. Never paste the service_role key here.
 window.HUNOLA = {
   SUPABASE_URL: "https://tugtkiitaiczevejyevp.supabase.co/rest/v1/",
-  SUPABASE_ANON_KEY: "sb_publishable_Xuri0TnTocafMZ36MDIAFQ_7U_VaYfI"
+  SUPABASE_ANON_KEY: "sb_publiFQ_7U_VaYfI"
 };
-PAYSTACK_PUBLIC_KEY: 'sk_test_b5baa6564196148dcddd7ed7291c59c0fbe7cb3a'
+PAYSTACK_PUBLIC_KEY: 'pk_test_ff018b41cd56ccce9f634868b2274e52c6702f0b'
