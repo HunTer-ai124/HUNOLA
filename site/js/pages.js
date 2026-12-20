@@ -83,7 +83,7 @@
       h('h3', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified') : null,
       h('p', { class: 'mute' }, a.tagline || ''),
       a.rating_n ? h('p', { class: 'star' }, H.stars(a.rating), ' ', h('span', { class: 'mute' }, a.rating.toFixed(1))) : null,
-      h('span', { class: 'btn small' }, 'See profile and book'));
+      h('span', { class: 'btn small' }, 'See profile'));
   }
 
   P.door = async function (door) {
@@ -97,12 +97,13 @@
     const board = h('div', { class: 'board' });
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+    let pickService = null;
     const drawBoard = (proId) => {
       board.replaceChildren();
       if (proId) board.append(h('p', { class: 'mute' }, 'Tap a service to pick it and book.'));
       Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => {
         const bookable = proId && c.price !== null;
-        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#/pro/' + proId + '?svc=' + c.id : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price) + (bookable ? '  \u203A' : '')));
+        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price) + (bookable ? '  \u203A' : '')));
       })));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     };
@@ -118,13 +119,32 @@
     let list = [];
     try { list = await H.loadProviders(door); }
     catch (e) { frames.append(H.note('err', 'We could not load providers. ' + H.errText(e))); }
-    if (door === 'Fitness') {
+    const showCreate = H.role() !== 'member';   // clients do not see the create profile frames
+    if (door === 'Fitness' && showCreate) {
       frames.append(h('a', { class: 'frame create', href: '#/join' }, h('div', { class: 'plus' }, '+'), h('h3', {}, 'Create your profile'), h('p', { class: 'mute' }, 'Certified trainer? Hang your profile on this wall and start getting clients.'), h('span', { class: 'btn small' }, 'Create profile')));
     }
     list.forEach((a) => frames.append(frame(a)));
-    if (list.length) drawBoard(list[0].id);
+    if (door === 'Stylist' && list.length) {
+      // booking sits right on the wall, so a client can book the moment the door opens
+      right.classList.add('flat');
+      right.replaceChildren(h('h2', { class: 'wtitle' }, 'Book now'));
+      const holder = h('div');
+      const load = async (id) => {
+        holder.replaceChildren(h('p', { class: 'mute' }, 'Loading...'));
+        const r = await H.sb.from('artisans').select('*, services(catalog_id), availability(*)').eq('id', id).maybeSingle();
+        if (r.error || !r.data) return holder.replaceChildren(H.note('err', 'Could not load this provider. ' + H.errText(r.error)));
+        const its = H.state.catalog.filter((c) => r.data.services.some((x) => x.catalog_id === c.id));
+        holder.replaceChildren(await H.bookingBox(r.data, its));
+      };
+      if (list.length > 1) {
+        const sel = h('select', { onchange: (e) => load(e.target.value) }, ...list.map((a) => h('option', { value: a.id }, a.display_name)));
+        right.append(h('div', { class: 'glass card' }, H.field('Book with', sel)));
+      }
+      right.append(holder);
+      await load(list[0].id);
+    } else if (list.length) drawBoard(list[0].id);
     if (!list.length && door === 'Stylist') frames.append(h('p', { class: 'mute' }, 'Stylists are joining soon.'));
-    if (door === 'Stylist') frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
+    if (door === 'Stylist' && ['artisan', 'admin'].includes(H.role())) frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
 
     if (door === 'Fitness') v.append(h('section', { class: 'glass card' }, h('h3', {}, 'Coming soon'), h('p', {}, 'Live video sessions right on this page, a body check and health form before your first session, and trainers who are free right now.'), h('a', { class: 'btn ghost small', href: '#/preview/call' }, 'Sample of the live session room'), ' ', h('a', { class: 'btn ghost small', href: '#/preview/health' }, 'Sample of the health form')));
   };

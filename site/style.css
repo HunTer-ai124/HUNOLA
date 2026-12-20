@@ -143,3 +143,5 @@ ol,ul{padding-left:22px}
 @media(max-width:800px){.room{grid-template-columns:1fr}.wall.red,.wall.blue{transform:none;box-shadow:none;min-height:0}}
 .line.pick{text-decoration:none;color:var(--ink);cursor:pointer;border-radius:8px;padding:8px 6px}
 .line.pick:hover{background:#e8eefb}
+.wall.flat{transform:none;box-shadow:inset 30px 0 40px #0004}
+.wall.flat .book{position:static}

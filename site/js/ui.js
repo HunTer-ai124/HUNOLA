@@ -2,6 +2,13 @@
 (function () {
   const H = window.H, h = H.h;
 
+  // append and replaceChildren would print the word "null" for empty slots, so skip them
+  ['append', 'replaceChildren'].forEach((m) => {
+    const orig = Element.prototype[m];
+    Element.prototype[m] = function (...kids) { return orig.apply(this, kids.filter((k) => k !== null && k !== undefined && k !== false)); };
+  });
+
+
   /* ---------- background slides, sharp photo over a blurred copy ---------- */
   H.startSlides = function () {
     const bg = H.$('#bg'), total = 12, found = [];
