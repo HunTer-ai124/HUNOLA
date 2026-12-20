@@ -61,6 +61,8 @@
     jobs.append(jg);
     v.append(jobs);
 
+    const fu = H.socialLinks({ instagram: H.state.settings.social_instagram, x: H.state.settings.social_x, linkedin: H.state.settings.social_linkedin, facebook: H.state.settings.social_facebook, tiktok: H.state.settings.social_tiktok });
+    if (fu) v.append(h('section', { class: 'glass card follow' }, h('h3', {}, 'Follow Hun\u1ECDl\u00E1'), h('p', { class: 'mute' }, 'See our latest work, tips and offers. Share our posts and help us grow.'), fu));
     const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
       h('div', { class: 'chips static' }, ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning'].map((x) => h('span', { class: 'chip' }, x + ' \u00B7 coming soon'))),
       h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
@@ -77,13 +79,16 @@
   };
 
   /* ---------- inside a door, the corner of a room, red wall and blue wall ---------- */
-  function frame(a) {
-    return h('a', { class: 'frame', href: '#/pro/' + a.id },
+  function frame(a, onPick) {
+    const root = onPick ? h('div', { class: 'frame pickable', onclick: () => onPick(a.id) }) : h('a', { class: 'frame', href: '#/pro/' + a.id });
+    root.append(
       h('div', { class: 'fimg' }, H.safeUrl(a.photo_url) ? h('img', { src: H.safeUrl(a.photo_url), alt: a.display_name }) : (H.safeUrl((a.gallery || [])[0]) ? h('img', { src: H.safeUrl(a.gallery[0]), alt: a.display_name }) : h('div', { class: 'avatar ph' }, a.display_name.charAt(0)))),
       h('h3', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified') : null,
       h('p', { class: 'mute' }, a.tagline || ''),
       a.rating_n ? h('p', { class: 'star' }, H.stars(a.rating), ' ', h('span', { class: 'mute' }, a.rating.toFixed(1))) : null,
-      h('span', { class: 'btn small' }, 'See profile'));
+      onPick ? h('span', { class: 'btn small' }, 'Tap to book') : h('span', { class: 'btn small' }, 'See profile'),
+      onPick ? h('a', { class: 'mute', href: '#/pro/' + a.id, onclick: (e) => e.stopPropagation() }, 'Full profile') : null);
+    return root;
   }
 
   P.door = async function (door) {
@@ -123,7 +128,9 @@
     if (door === 'Fitness' && showCreate) {
       frames.append(h('a', { class: 'frame create', href: '#/join' }, h('div', { class: 'plus' }, '+'), h('h3', {}, 'Create your profile'), h('p', { class: 'mute' }, 'Certified trainer? Hang your profile on this wall and start getting clients.'), h('span', { class: 'btn small' }, 'Create profile')));
     }
-    list.forEach((a) => frames.append(frame(a)));
+    let pickStylist = null;
+    const multi = door === 'Stylist' && list.length > 1;
+    list.forEach((a) => frames.append(frame(a, multi ? (id) => pickStylist && pickStylist(id) : null)));
     if (door === 'Stylist' && list.length) {
       // booking sits right on the wall, so a client can book the moment the door opens
       right.classList.add('flat');
@@ -136,16 +143,23 @@
         const its = H.state.catalog.filter((c) => r.data.services.some((x) => x.catalog_id === c.id));
         holder.replaceChildren(await H.bookingBox(r.data, its));
       };
-      if (list.length > 1) {
-        const sel = h('select', { onchange: (e) => load(e.target.value) }, ...list.map((a) => h('option', { value: a.id }, a.display_name)));
-        right.append(h('div', { class: 'glass card' }, H.field('Book with', sel)));
-      }
       right.append(holder);
-      await load(list[0].id);
+      if (multi) {
+        holder.append(h('div', { class: 'glass card' }, h('h3', {}, 'First, choose your stylist'), h('p', { class: 'mute' }, 'Tap the stylist you want on the red wall. Then you can pick services and a time.')));
+        pickStylist = async (id) => {
+          frames.querySelectorAll('.frame.pickable').forEach((f) => f.classList.remove('chosen'));
+          const i = list.findIndex((x) => x.id === id);
+          frames.querySelectorAll('.frame.pickable')[i].classList.add('chosen');
+          await load(id);
+          right.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+      } else await load(list[0].id);
     } else if (list.length) drawBoard(list[0].id);
     if (!list.length && door === 'Stylist') frames.append(h('p', { class: 'mute' }, 'Stylists are joining soon.'));
     if (door === 'Stylist' && ['artisan', 'admin'].includes(H.role())) frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
 
+    const pins = list.filter((x) => x.base_lat != null).map((x) => ({ id: x.id, name: x.display_name, lat: x.base_lat, lng: x.base_lng }));
+    if (pins.length) { const mp = h('section', { class: 'glass card' }, h('h3', {}, 'Where our ' + (door === 'Fitness' ? 'trainers' : 'stylists') + ' are based'), h('p', { class: 'mute' }, 'Tap a pin to see who is nearby. Home visits start from these areas.')); H.areaMap(mp, pins); v.append(mp); }
     if (door === 'Fitness') v.append(h('section', { class: 'glass card' }, h('h3', {}, 'Coming soon'), h('p', {}, 'Live video sessions right on this page, a body check and health form before your first session, and trainers who are free right now.'), h('a', { class: 'btn ghost small', href: '#/preview/call' }, 'Sample of the live session room'), ' ', h('a', { class: 'btn ghost small', href: '#/preview/health' }, 'Sample of the health form')));
   };
 
@@ -170,6 +184,8 @@
       a.certification ? h('p', {}, h('b', {}, 'Certification '), a.certification) : null,
       a.areas ? h('p', {}, h('b', {}, 'Areas '), a.areas) : null,
       (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
+    { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
+    if (a.base_lat != null) { const mh = h('div', { class: 'glass card' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
     const prices = h('div', { class: 'glass card' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));

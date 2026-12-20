@@ -91,7 +91,7 @@
   };
 
   /* ---------- map pin ---------- */
-  H.pinMap = function (holder, onPick) {
+  H.pinMap = function (holder, onPick, start) {
     const box = h('div', { class: 'map' });
     holder.append(box);
     if (!window.L) { box.textContent = 'The map could not load. Check your internet.'; return { get: () => null }; }
@@ -104,11 +104,64 @@
       onPick && onPick(pos);
     };
     map.on('click', (e) => set(e.latlng.lat, e.latlng.lng));
-    setTimeout(() => map.invalidateSize(), 250);
+    if (start && start.lat != null) { map.setView([start.lat, start.lng], 14); set(start.lat, start.lng); }
+    setTimeout(() => map.invalidateSize(), 250); setTimeout(() => map.invalidateSize(), 1200);
     return {
       get: () => pos,
       locate: () => navigator.geolocation && navigator.geolocation.getCurrentPosition((p) => { map.setView([p.coords.latitude, p.coords.longitude], 15); set(p.coords.latitude, p.coords.longitude); }, () => H.toast('Could not get your location. Tap the map instead.')),
     };
+  };
+
+  // a map anyone can look at, showing where a provider is based
+  H.viewMap = function (holder, lat, lng, label) {
+    const box = h('div', { class: 'map' });
+    holder.append(box);
+    if (!window.L) { box.textContent = 'The map could not load.'; return; }
+    const map = window.L.map(box, { scrollWheelZoom: false }).setView([lat, lng], 13);
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '\u00A9 OpenStreetMap', maxZoom: 19 }).addTo(map);
+    window.L.marker([lat, lng]).addTo(map).bindPopup(label || 'Based here');
+    window.L.circle([lat, lng], { radius: 4000, color: '#1F3864', weight: 1, fillOpacity: 0.08 }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 250); setTimeout(() => map.invalidateSize(), 1200);
+  };
+
+  // a public map with one pin for every provider who has set a base area
+  H.areaMap = function (holder, points) {
+    const box = h('div', { class: 'map big' });
+    holder.append(box);
+    if (!window.L) { box.textContent = 'The map could not load.'; return; }
+    const map = window.L.map(box, { scrollWheelZoom: false }).setView([points[0].lat, points[0].lng], 11);
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '\u00A9 OpenStreetMap', maxZoom: 19 }).addTo(map);
+    const bounds = [];
+    points.forEach((p) => {
+      const m = window.L.marker([p.lat, p.lng]).addTo(map);
+      const pop = document.createElement('div');
+      const a = document.createElement('a'); a.href = '#/pro/' + p.id; a.textContent = p.name; pop.append(a);
+      m.bindPopup(pop);
+      window.L.circle([p.lat, p.lng], { radius: 4000, color: '#1F3864', weight: 1, fillOpacity: 0.08 }).addTo(map);
+      bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40] });
+    setTimeout(() => map.invalidateSize(), 250); setTimeout(() => map.invalidateSize(), 1200);
+  };
+
+  /* ---------- social media links ---------- */
+  H.SOCIALS = [['instagram', 'Instagram', 'https://instagram.com/'], ['x', 'X', 'https://x.com/'], ['linkedin', 'LinkedIn', 'https://linkedin.com/in/'], ['facebook', 'Facebook', 'https://facebook.com/'], ['tiktok', 'TikTok', 'https://tiktok.com/@']];
+  // accepts a full https link or just a handle, returns a safe https link or ''
+  H.socialUrl = function (kind, val) {
+    const v = String(val || '').trim();
+    if (!v) return '';
+    if (/^https:\/\//i.test(v)) return v;
+    if (/^http:\/\//i.test(v)) return 'https://' + v.slice(7);
+    const base = (H.SOCIALS.find((x) => x[0] === kind) || [])[2];
+    return base ? base + v.replace(/^@/, '').replace(/[^\w.\-]/g, '') : '';
+  };
+  H.socialLinks = function (map, cls) {
+    const row = h('div', { class: cls || 'socials' });
+    H.SOCIALS.forEach(([k, name]) => {
+      const u = H.socialUrl(k, (map || {})[k]);
+      if (u) row.append(h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', class: 'soc' }, name));
+    });
+    return row.childNodes.length ? row : null;
   };
 
   /* ---------- the booking box ---------- */
@@ -134,7 +187,10 @@
     const slotsBox = h('div', { class: 'slots' });
     const nameIn = h('input', { value: (st.profile && st.profile.full_name) || '' });
     const phoneIn = h('input', { value: (st.profile && st.profile.phone) || '', inputmode: 'tel' });
-    const areaIn = h('input', { placeholder: 'Street and area, for example Yaba, Lagos' });
+    const AREAS = ['Yaba', 'Onipanu', 'Surulere', 'Ikeja', 'Maryland', 'Ojota', 'Gbagada', 'Magodo', 'Ogba', 'Agege', 'Oshodi', 'Mushin', 'Festac', 'Apapa', 'Ikorodu', 'Lekki', 'Ajah', 'Victoria Island', 'Ikoyi', 'Other area in Lagos'];
+    const areaSel = h('select', {}, h('option', { value: '' }, 'Choose your area'), ...AREAS.map((x) => h('option', { value: x }, x)));
+    const streetIn = h('input', { placeholder: 'Street, house number or landmark' });
+    const areaIn = { get value() { return (areaSel.value ? areaSel.value + ', ' : '') + streetIn.value.trim(); } };
     const notesIn = h('textarea', { rows: '2', placeholder: 'Anything the provider should know (optional)' });
     const out = h('div'), sum = h('div', { class: 'sum' });
     const homeBox = h('div');
@@ -207,33 +263,20 @@
     }
     function refresh() {
       const t = totals();
-      homeBox.replaceChildren();
-      if (t.needsHome) {
-        homeBox.append(H.field('Where should we come?', areaIn), h('p', { class: 'mute' }, 'Tap the map to drop your pin, or use your location.'));
-        const holder = h('div'); homeBox.append(holder);
-        mapCtl = H.pinMap(holder, (p) => { pin = p; });
-        if (pin) { /* keep previous pin text */ }
-        homeBox.append(h('button', { type: 'button', class: 'btn ghost small', onclick: () => mapCtl && mapCtl.locate && mapCtl.locate() }, 'Use my location'));
-      }
       sum.replaceChildren(
         h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
         t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
         t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
         h('div', { class: 'line big' }, h('span', {}, t.n > 1 ? 'Total for ' + t.n + ' sessions' : 'Total'), h('b', {}, H.money(t.perSession * t.n))));
     }
-    // the map is only rebuilt when the home need changes
-    let lastHome = null;
-    const origRefresh = refresh;
-    refresh = function () {
-      const t = totals();
-      if (lastHome !== t.needsHome) { lastHome = t.needsHome; origRefresh(); } else {
-        sum.replaceChildren(
-          h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
-          t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
-          t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
-          h('div', { class: 'line big' }, h('span', {}, t.n > 1 ? 'Total for ' + t.n + ' sessions' : 'Total'), h('b', {}, H.money(t.perSession * t.n))));
-      }
-    };
+    // the map is built once, right away, so clients always see it
+    homeBox.append(h('h4', {}, 'Where should the stylist come?'),
+      h('p', { class: 'mute' }, 'For home visits, tap the map to drop your pin, or press Use my location. Then type your street and area.'),
+      H.field('Your area', areaSel), H.field('Street and landmark', streetIn));
+    const mapHolder = h('div'); homeBox.append(mapHolder);
+    mapCtl = H.pinMap(mapHolder, (p) => { pin = p; });
+    homeBox.append(h('button', { type: 'button', class: 'btn ghost small', onclick: () => mapCtl && mapCtl.locate && mapCtl.locate() }, 'Use my location'));
+    refresh();
     dateSel.addEventListener('change', drawSlots);
     repeatSel.addEventListener('change', refresh);
 
@@ -244,7 +287,7 @@
       if (!slot) return out.append(H.note('err', 'Pick a day and a time.'));
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
-      if (t.needsHome && !areaIn.value.trim()) return out.append(H.note('err', 'Please type your street and area.'));
+      if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking', {
         p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slot: slot.toISOString(), p_repeat_weeks: t.n,
@@ -333,6 +376,8 @@
       drawA(); availBox.append(row);
     });
 
+    const baseMapBox = h('div');
+    H.pinMap(baseMapBox, (p) => { e.base_lat = p.lat; e.base_lng = p.lng; }, a.base_lat != null ? { lat: a.base_lat, lng: a.base_lng } : null);
     box.append(
       h('h3', {}, a.id ? 'Edit page' : 'Create your page'),
       H.field('Which door', doorSel, 'Fitness for trainers, Stylist for barbers and stylists.'),
@@ -345,6 +390,9 @@
       H.field('WhatsApp number', h('input', { value: e.whatsapp, placeholder: '08012345678', inputmode: 'tel', oninput: (ev) => (e.whatsapp = ev.target.value) }), 'Clients see it only after they book and pay.'),
       h('h4', {}, 'Services you offer'), svcBox,
       h('h4', {}, 'Your free hours (Lagos time)'), h('p', { class: 'mute' }, 'Clients can only book inside these hours. Once an hour is booked, nobody else can take it.'), availBox,
+      h('h4', {}, 'Your social media'), h('p', { class: 'mute' }, 'Add any you use. A link or just your handle is fine. Clients can follow you from your page.'),
+      ...H.SOCIALS.map(([k, name]) => H.field(name, h('input', { value: (e.socials || {})[k] || '', placeholder: name === 'X' ? '@yourhandle' : '@yourhandle or link', oninput: (ev) => { e.socials = { ...(e.socials || {}), [k]: ev.target.value }; } }))),
+      h('h4', {}, 'Where are you based?'), h('p', { class: 'mute' }, 'Tap the map to drop a pin where you usually start from. Clients see this area on your page when they book a home visit.'), baseMapBox,
       h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures of your work'), upload(false), thumbs, msg);
     drawThumbs();
 
@@ -359,7 +407,7 @@
       if (!(e.display_name || '').trim()) return msg.append(H.note('err', 'Please add your name.'));
       if (e.door === 'Fitness' && !(e.certification || '').trim()) return msg.append(H.note('err', 'Fitness trainers must add a certification.'));
       save.disabled = true;
-      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery };
+      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery, base_lat: e.base_lat ?? null, base_lng: e.base_lng ?? null, socials: Object.fromEntries(Object.entries(e.socials || {}).map(([k, v]) => [k, String(v || '').trim()]).filter(([, v]) => v)) };
       if (opts.admin) { row.status = e.status || 'approved'; row.verified = !!e.verified; }
       let id = a.id;
       try {

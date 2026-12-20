@@ -33,6 +33,14 @@
     }
   };
 
+  H.drawFooter = function () {
+    const f = H.$('#socialfoot'); if (!f) return;
+    f.replaceChildren();
+    const st = H.state.settings;
+    const l = H.socialLinks({ instagram: st.social_instagram, x: st.social_x, linkedin: st.social_linkedin, facebook: st.social_facebook, tiktok: st.social_tiktok }, 'socials foot');
+    if (l) f.append(l);
+  };
+
   async function start() {
     H.startSlides();
     if (H.needSetup) {
@@ -46,6 +54,7 @@
     await H.loadMe();
     try { await H.loadBasics(); } catch (e) { /* the pages show their own errors */ }
     H.drawNav();
+    H.drawFooter();
     window.addEventListener('hashchange', H.route);
     H.route();
   }

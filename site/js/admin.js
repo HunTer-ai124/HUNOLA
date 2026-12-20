@@ -134,11 +134,14 @@
   T.settings = async function () {
     const comm = h('input', { type: 'number', min: '0', max: '60', value: H.state.settings.commission_pct }), tr = h('input', { type: 'number', min: '0', value: H.state.settings.transport_fee });
     const out = h('div');
+    const soc = {};
+    const socFields = H.SOCIALS.map(([k, name]) => { soc[k] = h('input', { value: H.state.settings['social_' + k] || '', placeholder: '@handle or full link' }); return H.field(name, soc[k]); });
     return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr),
+      h('h4', {}, 'Hun\u1ECDl\u00E1 social media (shown on the home page and footer)'), ...socFields,
       h('button', { class: 'btn', onclick: async () => {
-        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }]);
+        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
         if (a.error) return out.replaceChildren(H.note('err', H.errText(a.error)));
-        await H.loadBasics(); out.replaceChildren(H.note('ok', 'Saved. New bookings use these numbers.'));
+        await H.loadBasics(); H.drawFooter(); out.replaceChildren(H.note('ok', 'Saved.'));
       } }, 'Save'), out);
   };
 
