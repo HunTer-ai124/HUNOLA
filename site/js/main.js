@@ -18,6 +18,7 @@
         case '': return await P.home();
         case 'door': return await P.door(decodeURIComponent(parts[1] || ''), parts[2] || '');
         case 'fitness': return await P.fitness(parts[1] || '');
+        case 'go': return await P.go(decodeURIComponent(parts[1] || ''));
         case 'pro': { const [pid, qs] = (parts[1] || '').split('?'); return await P.pro(pid, new URLSearchParams(qs || '').get('svc')); }
         case 'login': return P.login();
         case 'signup': return P.signup(decodeURIComponent(parts[1] || ''));

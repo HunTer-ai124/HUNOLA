@@ -101,7 +101,7 @@
 
     const left = h('div', { class: 'wall red' }, h('h2', { class: 'wtitle' }, door === 'Fitness' ? 'Our trainers' : 'Our stylists'));
     const right = h('div', { class: 'wall blue' }, h('h2', { class: 'wtitle' }, 'Price list'));
-    const board = h('div', { class: 'board' });
+    const board = h('div', { class: 'board' + (door === 'Stylist' ? ' clear' : '') });
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
     let pickService = null;
@@ -121,7 +121,7 @@
 
     const frames = h('div', { class: 'frames' });
     left.append(frames);
-    const room = h('section', { class: 'room' }, left, right, h('div', { class: 'floor' }));
+    const room = h('section', { class: 'room' + (door === 'Stylist' ? ' clearroom' : '') }, left, right, h('div', { class: 'floor' }));
     v.append(h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, info.title + ' door'), h('p', { class: 'roomline' }, info.line), room));
 
     let list = [];
@@ -148,7 +148,7 @@
       };
       right.append(holder);
       if (multi) {
-        holder.append(h('div', { class: 'glass card' }, h('h3', {}, 'First, choose your stylist'), h('p', { class: 'mute' }, 'Tap the stylist you want on the red wall. Then you can pick services and a time.')));
+        holder.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'First, choose your stylist'), h('p', { class: 'mute' }, 'Tap the stylist you want on the red wall. Then you can pick services and a time.')));
         pickStylist = async (id) => {
           frames.querySelectorAll('.frame.pickable').forEach((f) => f.classList.remove('chosen'));
           const i = list.findIndex((x) => x.id === id);
@@ -162,7 +162,7 @@
     if (door === 'Stylist' && ['artisan', 'admin'].includes(H.role())) frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
 
     const pins = list.filter((x) => x.base_lat != null).map((x) => ({ id: x.id, name: x.display_name, lat: x.base_lat, lng: x.base_lng }));
-    if (pins.length) { const mp = h('section', { class: 'glass card' }, h('h3', {}, 'Where our ' + (door === 'Fitness' ? 'trainers' : 'stylists') + ' are based'), h('p', { class: 'mute' }, 'Tap a pin to see who is nearby. Home visits start from these areas.')); H.areaMap(mp, pins); v.append(mp); }
+    if (pins.length) { const mp = h('section', { class: 'glass card clear' }, h('h3', {}, 'Where our ' + (door === 'Fitness' ? 'trainers' : 'stylists') + ' are based'), h('p', { class: 'mute' }, 'Tap a pin to see who is nearby. Home visits start from these areas.')); H.areaMap(mp, pins); v.append(mp); }
     if (door === 'Fitness') v.append(await classesWall());
   };
 
@@ -175,9 +175,9 @@
     v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Stylist'), h('p', { class: 'roomline' }, 'Barbers and stylists who come to your door.')));
     const pts = h('div', { class: 'pointgrid' },
-      h('div', { class: 'glass card point' }, h('h3', {}, 'We come to you'), h('p', { class: 'mute' }, 'Home service across Lagos. Your stylist travels to your location, with their own tools.')),
-      h('div', { class: 'glass card point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
-      h('div', { class: 'glass card point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'We come to you'), h('p', { class: 'mute' }, 'Home service across Lagos. Your stylist travels to your location, with their own tools.')),
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
     v.append(pts);
     const list = h('div', { class: 'glass card clear' }, h('h3', {}, 'What we offer'));
     const groups = {};
@@ -185,9 +185,9 @@
     Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
     if (!items.length) list.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
     v.append(list);
-    v.append(h('div', { class: 'glass card' }, h('h3', {}, 'How it works'),
+    v.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'How it works'),
       h('ol', { class: 'steps' }, h('li', {}, 'Choose your services and a time.'), h('li', {}, 'Send your booking request to your stylist.'), h('li', {}, 'Your stylist accepts, or tells you why not.'), h('li', {}, 'Pay safely on the page, and your stylist comes to you.'))));
-    v.append(h('a', { class: 'btn big', href: '#/door/Stylist/book' }, 'See the stylists and book'));
+    v.append(h('a', { class: 'btn big gold', href: '#/door/Stylist/book' }, 'See the stylists and book'));
   }
 
   /* ---------- the Fitness door. Two big choices first, Group Training and Personal Training ---------- */
@@ -548,13 +548,21 @@
   };
 
   /* ---------- My account ---------- */
+  // a short link that opens a provider by name, used by QR codes, for example #/go/FAT_HUNTER
+  P.go = async function (handle) {
+    const v = view();
+    const r = await H.sb.from('artisans').select('id').eq('status', 'approved').ilike('display_name', handle).limit(1);
+    if (r.data && r.data.length) return H.go('#/pro/' + r.data[0].id);
+    v.append(H.note('err', 'We could not find that page. Please check the link.'), h('a', { class: 'btn', href: '#/' }, 'Go home'));
+  };
+
   P.me = async function () {
     const v = view(), st = H.state;
     if (!st.user) return H.go('#/login');
     v.append(h('h2', {}, 'My account'), h('p', { class: 'mute' }, (st.profile.full_name || st.user.email) + ' \u00B7 ' + st.profile.role));
     const role = H.role();
     if (role === 'admin') {
-      v.append(h('p', {}, h('a', { class: 'btn', href: '#/admin' }, 'Open admin')));
+      v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/admin' }, 'Open admin'), h('a', { class: 'btn ghost', href: '#/fitness/personal' }, 'Book a trainer'), h('a', { class: 'btn ghost', href: '#/door/Stylist/book' }, 'Book a stylist')));
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
     await memberBookings(v);

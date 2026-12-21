@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['links', 'Live links'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -39,7 +39,7 @@
       w.append(h('div', { class: 'glass card' }, h('div', { class: 'line' }, h('span', {}, a.display_name + ' \u00B7 ' + a.door), h('span', { class: 'status s-' + a.status }, a.status + (a.verified ? ' \u00B7 verified' : ''))),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', onclick: async () => { slot.replaceChildren(await H.editor(a, { admin: true, onSaved: redraw, onCancel: () => slot.replaceChildren() })); } }, 'Edit'),
-          h('a', { class: 'btn ghost small', href: '#/pro/' + a.id }, 'View'),
+          h('a', { class: 'btn ghost small', href: '#/pro/' + a.id }, 'View and book'),
           h('button', { class: 'btn ghost small danger', onclick: async () => { if (!confirm('Delete ' + a.display_name + ' and everything on their page? This cannot be undone.')) return; const x = await H.sb.from('artisans').delete().eq('id', a.id); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Delete')), slot));
     });
     return w;
@@ -50,6 +50,32 @@
     const w = h('div');
     w.append(h('div', { class: 'glass card' }, h('label', { class: 'tickrow' }, mine, h('span', {}, 'This page is my own, so I can edit it from My account (one only)'))));
     w.append(await H.editor({ display_name: '', door: 'Stylist', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : null), onSaved: () => { tab = 'providers'; redraw(); } }));
+    return w;
+  };
+
+  // every link that is live, with a copy button, so the team can share them
+  T.links = async function () {
+    const root = location.origin + '/';
+    const w = h('div');
+    const row = (name, hash) => {
+      const url = root + hash;
+      return h('div', { class: 'line' }, h('span', {}, name),
+        h('span', { class: 'row' }, h('a', { class: 'btn ghost small', href: hash, target: '_self' }, 'Open'),
+          h('button', { class: 'btn small', onclick: async () => { try { await navigator.clipboard.writeText(url); H.toast('Copied ' + url); } catch (e) { H.toast(url); } } }, 'Copy link')));
+    };
+    const main = h('div', { class: 'glass card' }, h('h3', {}, 'Main pages'),
+      row('Home, the two doors', '#/'), row('Fitness door', '#/door/Fitness'), row('Group Training', '#/fitness/group'), row('Personal Training, book a trainer', '#/fitness/personal'),
+      row('Stylist door', '#/door/Stylist'), row('Book a stylist', '#/door/Stylist/book'),
+      row('Client sign up', '#/signup'), row('Client sign up, Fitness', '#/signup/Fitness'), row('Client sign up, Stylist', '#/signup/Stylist'),
+      row('Log in', '#/login'), row('Trainer or stylist joins', '#/join'));
+    w.append(main);
+    const r = await H.sb.from('artisans').select('id, display_name, door, status').order('created_at');
+    const pro = h('div', { class: 'glass card' }, h('h3', {}, 'Provider pages'), h('p', { class: 'mute' }, 'The short link opens the provider by name. Use it on QR codes and posts.'));
+    (r.data || []).forEach((a) => {
+      pro.append(row(a.display_name + ' \u00B7 ' + a.door + ' \u00B7 ' + a.status, '#/pro/' + a.id));
+      pro.append(row(a.display_name + ' short link', '#/go/' + encodeURIComponent(a.display_name)));
+    });
+    w.append(pro);
     return w;
   };
 
@@ -97,9 +123,11 @@
 
   T.bookings = async function (redraw) {
     const r = await H.sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(200);
-    if (!r.data.length) return h('p', { class: 'mute' }, 'No bookings yet.');
-    return table(['When', 'Client', 'Provider', 'Service', 'Total', 'Status', ''], r.data.map((b) => [H.fmtSlot(b.slot_start), b.customer_name + ' ' + b.customer_phone, b.artisan_name, b.service_name, H.money(b.total), b.status,
-      ['paid', 'done_pending'].includes(b.status) ? h('button', { class: 'btn small', title: 'Use when the client emailed to say the session was done', onclick: async () => { if (!confirm('Confirm this session as done and pay the trainer wallet?')) return; const x = await H.sb.rpc('admin_confirm', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Confirm done') : '']));
+    const cb = await H.sb.from('class_bookings').select('*, classes(title, start_at, artisans(display_name))').order('created_at', { ascending: false }).limit(200);
+    const seats = (cb.data || []).length ? h('div', {}, h('h3', {}, 'Group class seats'), table(['Joined', 'Client', 'Class', 'Trainer', 'Class time', 'Price', 'Status'], cb.data.map((x) => [H.fmtSlot(x.created_at), x.customer_name, x.classes ? x.classes.title : '', x.classes && x.classes.artisans ? x.classes.artisans.display_name : '', x.classes ? H.fmtSlot(x.classes.start_at) : '', H.money(x.price), x.status]))) : h('p', { class: 'mute' }, 'No group class seats yet.');
+    if (!r.data.length) return h('div', {}, h('p', { class: 'mute' }, 'No one-to-one bookings yet.'), seats);
+    return h('div', {}, h('h3', {}, 'One-to-one bookings'), table(['When', 'Client', 'Provider', 'Service', 'Total', 'Status', ''], r.data.map((b) => [H.fmtSlot(b.slot_start), b.customer_name + ' ' + b.customer_phone, b.artisan_name, b.service_name, H.money(b.total), b.status,
+      ['paid', 'done_pending'].includes(b.status) ? h('button', { class: 'btn small', title: 'Use when the client emailed to say the session was done', onclick: async () => { if (!confirm('Confirm this session as done and pay the trainer wallet?')) return; const x = await H.sb.rpc('admin_confirm', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Confirm done') : ''])), seats);
   };
 
   T.wallets = async function (redraw) {

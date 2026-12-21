@@ -255,7 +255,9 @@
         h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/signup' }, 'Create account'), h('a', { class: 'btn ghost', href: '#/login' }, 'Log in')));
       return wrap;
     }
-    if (st.mine && st.mine.id === a.id) { wrap.append(h('p', { class: 'mute' }, 'This is your own page.')); return wrap; }
+    const isAdmin = H.role() === 'admin';
+    if (st.mine && st.mine.id === a.id && !isAdmin) { wrap.append(h('p', { class: 'mute' }, 'This is your own page.')); return wrap; }
+    if (st.mine && st.mine.id === a.id && isAdmin) wrap.append(H.note('info', 'Admin booking. This is your own page, so you can book it like a client to test or to book for someone. Then accept it from My account.'));
     const bookable = items.filter((c) => c.price !== null);
     if (!bookable.length) {
       wrap.append(H.note('info', 'Prices for this door are coming soon. Booking opens as soon as they are set.'));
