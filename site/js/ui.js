@@ -216,6 +216,17 @@
 
   /* ---------- social media links ---------- */
   H.SOCIALS = [['instagram', 'Instagram', 'https://instagram.com/'], ['x', 'X', 'https://x.com/'], ['linkedin', 'LinkedIn', 'https://linkedin.com/in/'], ['facebook', 'Facebook', 'https://facebook.com/'], ['tiktok', 'TikTok', 'https://tiktok.com/@']];
+  // if a link was typed in the wrong box (for example a TikTok link in the X box), move it to the right one
+  H.fixSocials = function (obj) {
+    const sites = { instagram: ['instagram.com'], x: ['x.com', 'twitter.com'], linkedin: ['linkedin.com'], facebook: ['facebook.com', 'fb.com'], tiktok: ['tiktok.com'] };
+    const out = {};
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      v = String(v || '').trim(); if (!v) return;
+      const home = Object.keys(sites).find((n) => sites[n].some((d) => v.toLowerCase().includes(d)));
+      out[home || k] = v;
+    });
+    return out;
+  };
   // accepts a full https link or just a handle, returns a safe https link or ''
   H.socialUrl = function (kind, val) {
     const v = String(val || '').trim();
@@ -342,8 +353,9 @@
         h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(t.perSession * t.n + H.payFee(t.perSession * t.n)))));
     }
     // the map is built once, right away, so clients always see it
-    homeBox.append(h('h4', {}, 'Where should the stylist come?'),
-      h('p', { class: 'mute' }, 'For home visits, tap the map to drop your pin, or press Use my location. Then type your street and area.'),
+    const who = a.door === 'Fitness' ? 'trainer' : 'stylist';
+    homeBox.append(h('h4', {}, 'Where should the ' + who + ' come?'),
+      h('p', { class: 'mute' }, a.door === 'Fitness' ? 'Only for home visits. Online sessions and classes need no location. To book a home visit, tap the map to drop your pin, then type your street and area.' : 'For home visits, tap the map to drop your pin, or press Use my location. Then type your street and area.'),
       H.field('Your area', areaSel), H.field('Street and landmark', streetIn));
     const mapHolder = h('div'); homeBox.append(mapHolder);
     mapCtl = H.pinMap(mapHolder, (p) => { pin = p; });
@@ -483,7 +495,7 @@
       if (!(e.display_name || '').trim()) return msg.append(H.note('err', 'Please add your name.'));
       if (e.door === 'Fitness' && !(e.certification || '').trim()) return msg.append(H.note('err', 'Fitness trainers must add a certification.'));
       save.disabled = true;
-      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery, base_lat: e.base_lat ?? null, base_lng: e.base_lng ?? null, socials: Object.fromEntries(Object.entries(e.socials || {}).map(([k, v]) => [k, String(v || '').trim()]).filter(([, v]) => v)) };
+      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery, base_lat: e.base_lat ?? null, base_lng: e.base_lng ?? null, socials: H.fixSocials(e.socials) };
       if (opts.admin) { row.status = e.status || 'approved'; row.verified = !!e.verified; }
       let id = a.id;
       try {

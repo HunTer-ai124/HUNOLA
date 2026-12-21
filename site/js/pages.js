@@ -110,6 +110,7 @@
         const bookable = proId && c.price !== null;
         return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price) + (bookable ? '  \u203A' : '')));
       })));
+      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(+(H.state.settings.class_price || 1500)) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     };
     drawBoard(null);

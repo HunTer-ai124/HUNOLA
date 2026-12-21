@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -83,6 +83,18 @@
       table(['Date', 'Name', 'Email', 'Phone', 'Type'], r.data.map((p) => [H.fmtDate(p.created_at), p.full_name || '', p.email || '', p.phone || '', p.role])));
   };
 
+
+  T.classes = async function (redraw) {
+    const r = await H.sb.from('classes').select('*, artisans(display_name), class_bookings(status)').order('start_at', { ascending: false }).limit(100);
+    if (r.error) return H.note('err', H.errText(r.error));
+    if (!r.data.length) return h('p', { class: 'mute' }, 'No group classes have been listed yet. Trainers list them from My account.');
+    return table(['When', 'Class', 'Trainer', 'Joined', 'Price', 'Status', ''], r.data.map((c) => {
+      const paid = (c.class_bookings || []).filter((x) => x.status === 'paid').length;
+      return [H.fmtSlot(c.start_at), c.title, c.artisans ? c.artisans.display_name : '', paid + ' of ' + c.capacity, H.money(c.price), c.status,
+        c.status === 'scheduled' ? h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Cancel this class? People who paid must be refunded in Paystack.')) return; const x = await H.sb.rpc('cancel_class', { p_class: c.id }); H.toast(x.error ? H.errText(x.error) : 'Cancelled. Refund ' + x.data + ' paid people.'); redraw(); } }, 'Cancel') : ''];
+    }));
+  };
+
   T.bookings = async function (redraw) {
     const r = await H.sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(200);
     if (!r.data.length) return h('p', { class: 'mute' }, 'No bookings yet.');
@@ -133,13 +145,14 @@
 
   T.settings = async function () {
     const comm = h('input', { type: 'number', min: '0', max: '60', value: H.state.settings.commission_pct }), tr = h('input', { type: 'number', min: '0', value: H.state.settings.transport_fee });
+    const cls = h('input', { type: 'number', min: '0', value: H.state.settings.class_price || 1500 });
     const out = h('div');
     const soc = {};
     const socFields = H.SOCIALS.map(([k, name]) => { soc[k] = h('input', { value: H.state.settings['social_' + k] || '', placeholder: '@handle or full link' }); return H.field(name, soc[k]); });
-    return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr),
+    return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr), H.field('Group class price per person (naira)', cls, 'Used for every new public class. Classes already listed keep their old price.'),
       h('h4', {}, 'Hun\u1ECDl\u00E1 social media (shown on the home page and footer)'), ...socFields,
       h('button', { class: 'btn', onclick: async () => {
-        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
+        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, { key: 'class_price', value: String(Math.round(+cls.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
         if (a.error) return out.replaceChildren(H.note('err', H.errText(a.error)));
         await H.loadBasics(); H.drawFooter(); out.replaceChildren(H.note('ok', 'Saved.'));
       } }, 'Save'), out);
