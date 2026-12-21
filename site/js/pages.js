@@ -193,6 +193,7 @@
     Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
     left.append(prices);
     const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
+    if (a.door === 'Fitness' && a.status === 'approved') left.append(await classesWall(a.id));
     if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => H.mediaEl(u, 'Work by ' + a.display_name)))));
     if (rs.length) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
     const right = h('div', { class: 'col' });
@@ -263,8 +264,8 @@
   /* ---------- public classes ---------- */
   const when = (iso) => H.fmtSlot(iso);
   // the wall of classes on the Fitness door
-  async function classesWall() {
-    const box = h('section', { class: 'glass card' }, h('h3', {}, 'Public classes, join for ' + H.money(+(H.state.settings.class_price || 1500))),
+  async function classesWall(onlyArtisan) {
+    const box = h('section', { class: 'glass card' }, h('h3', {}, (onlyArtisan ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(+(H.state.settings.class_price || 1500))),
       h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are Lagos time.'));
     const out = h('div');
     const list = await H.sb.rpc('list_classes');
@@ -274,8 +275,8 @@
       (m.data || []).forEach((x) => (mine[x.class_id] = x.status));
     }
     if (list.error) box.append(H.note('err', 'We could not load the classes. ' + H.errText(list.error)));
-    else if (!list.data.length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
-    (list.data || []).forEach((c) => {
+    else if (!(list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
+    (list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).forEach((c) => {
       const left = c.capacity - c.taken;
       const row = h('div', { class: 'glass card bk' }, h('h4', {}, c.title), h('p', {}, when(c.start_at) + ' \u00B7 ' + c.duration_min + ' min'),
         h('p', { class: 'mute' }, 'With ' + c.trainer_name + (c.notes ? ' \u00B7 ' + c.notes : '')), h('p', { class: 'mute' }, left > 0 ? left + ' of ' + c.capacity + ' places left' : 'Class full'));
@@ -515,7 +516,18 @@
           card.append(h('div', { class: 'row' },
             h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total + H.payFee(total)) + ' now (includes ' + H.money(H.payFee(total)) + ' processing fee)'),
             h('button', { class: 'btn ghost small', onclick: async () => { for (const b of unpaid) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel unpaid')),
-            h('p', { class: 'mute' }, 'Unpaid times are held for 30 minutes.'), out);
+            h('p', { class: 'mute' }, first.accepted_at ? 'Your time is held for ' + ((H.state.settings && H.state.settings.pay_minutes) || 60) + ' minutes after the trainer accepted.' : 'Unpaid times are held for 30 minutes.'), out);
+        }
+        const waiting = g.filter((b) => b.status === 'requested');
+        if (waiting.length) {
+          const out2 = h('div');
+          card.append(h('p', { class: 'mute' }, 'Waiting for ' + first.artisan_name + ' to accept. You have not been charged. You will get an email.'),
+            h('button', { class: 'btn ghost small', onclick: async () => { for (const b of waiting) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out2.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel request'), out2);
+        }
+        if (g.some((b) => ['declined', 'expired'].includes(b.status))) {
+          const d1 = g.find((b) => ['declined', 'expired'].includes(b.status));
+          card.append(h('p', { class: 'mute' }, d1.status === 'declined' ? (first.artisan_name + ' could not take this booking.' + (d1.decline_reason ? ' Reason ' + d1.decline_reason : '')) : (first.artisan_name + ' did not answer in time.') + ' You were not charged.'),
+            h('a', { class: 'btn small', href: '#/door/Fitness' }, 'Pick another trainer'));
         }
         if (g.some((b) => ['paid', 'done_pending', 'done'].includes(b.status))) {
           const first2 = g.find((b) => ['paid', 'done_pending', 'done'].includes(b.status));
@@ -526,7 +538,7 @@
     };
     await draw();
   }
-  const label = (s) => ({ awaiting_payment: 'Waiting for payment', paid: 'Paid', done_pending: 'Trainer says done', done: 'Done', cancelled: 'Cancelled' }[s] || s);
+  const label = (s) => ({ requested: 'Waiting for the trainer', declined: 'Declined', expired: 'No answer, closed', awaiting_payment: 'Accepted, waiting for payment', paid: 'Paid', done_pending: 'Trainer says done', done: 'Done', cancelled: 'Cancelled' }[s] || s);
   function waLink(b) {
     const holder = h('div');
     H.sb.from('artisan_contacts').select('whatsapp').eq('artisan_id', b.artisan_id).maybeSingle().then((r) => {
@@ -573,11 +585,43 @@
     (w.data || []).slice(0, 12).forEach((x) => wal.append(h('div', { class: 'line' }, h('span', {}, x.kind === 'payout' ? 'Paid out' : x.note || 'Session'), h('span', { class: 'mute' }, H.fmtDate(x.created_at)), h('b', { class: x.amount < 0 ? 'neg' : '' }, (x.amount < 0 ? '-' : '+') + H.money(Math.abs(x.amount))))));
     v.append(wal);
     if (art.door === 'Fitness') await trainerClasses(v, art);
+    // booking requests waiting for my answer (Fitness)
+    if (art.door === 'Fitness') {
+      const reqBox = h('div'); v.append(reqBox);
+      const drawReq = async () => {
+        reqBox.replaceChildren();
+        const rq = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).eq('status', 'requested').order('slot_start');
+        if (rq.error || !rq.data.length) return;
+        reqBox.append(h('h3', {}, 'Booking requests waiting for you'));
+        const groups = {};
+        rq.data.forEach((b) => (groups[b.group_id] = groups[b.group_id] || []).push(b));
+        Object.values(groups).forEach((g) => {
+          const f = g[0], out3 = h('div'), why = h('input', { placeholder: 'Reason if you decline (optional)' });
+          const answer = async (yes) => {
+            out3.replaceChildren();
+            const x = await H.sb.rpc('respond_booking', { p_group: f.group_id, p_accept: yes, p_reason: yes ? '' : why.value });
+            if (x.error) return out3.append(H.note('err', H.errText(x.error)));
+            H.callFn({ kind: 'booking_responded', group_id: f.group_id });
+            H.toast(yes ? 'Accepted. The client has been asked to pay.' : 'Declined. The client has been told.');
+            drawReq(); draw();
+          };
+          reqBox.append(h('div', { class: 'glass card bk' }, h('h4', {}, f.service_name),
+            h('p', {}, f.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + f.customer_phone }, f.customer_phone)),
+            ...g.map((b) => h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start)), h('b', {}, 'You earn ' + H.money(b.artisan_amount)))),
+            f.mode === 'home' ? h('p', { class: 'mute' }, f.area) : h('p', { class: 'mute' }, 'Online session'),
+            f.notes ? h('p', { class: 'mute' }, 'Note ' + f.notes) : null,
+            h('p', { class: 'mute' }, 'The client pays only after you accept.'),
+            h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => answer(true) }, 'Accept'), h('button', { class: 'btn ghost small', onclick: () => answer(false) }, 'Decline')),
+            H.field('Reason', why), out3));
+        });
+      };
+      await drawReq();
+    }
     // my sessions
     const box = h('div'); v.append(h('h3', {}, 'My clients and sessions'), box);
     const draw = async () => {
       box.replaceChildren();
-      const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).neq('status', 'cancelled').neq('status', 'awaiting_payment').order('slot_start');
+      const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).not('status', 'in', '(cancelled,awaiting_payment,requested,declined,expired)').order('slot_start');
       if (r.error) return box.append(H.note('err', H.errText(r.error)));
       if (!r.data.length) return box.append(h('p', { class: 'mute' }, 'No paid sessions yet.'));
       r.data.forEach((b) => {

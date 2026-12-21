@@ -383,6 +383,16 @@
       });
       if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
       const row = Array.isArray(r.data) ? r.data[0] : r.data;
+      // Fitness bookings go to the trainer first. The client pays only after the trainer accepts.
+      if (a.door === 'Fitness') {
+        H.callFn({ kind: 'booking_requested', group_id: row.group_id });
+        wrap.replaceChildren(
+          h('h3', {}, 'Request sent to ' + a.display_name),
+          h('p', {}, 'Your request for ' + H.fmtSlot(slot) + ' is with ' + a.display_name + '. You have not been charged.'),
+          h('p', { class: 'mute' }, 'When ' + a.display_name + ' accepts, we email you and you pay from My account to confirm. If there is no answer, the request closes by itself and you can pick another trainer.'),
+          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/me' }, 'Go to My account'), h('a', { class: 'btn ghost', href: '#/door/' + a.door }, 'Back to ' + a.door)));
+        return;
+      }
       H.payGroup(row.group_id, row.total, (ok, closed) => {
         btn.disabled = false;
         wrap.replaceChildren(
@@ -390,9 +400,9 @@
           h('p', {}, ok ? 'Your session with ' + a.display_name + ' is confirmed for ' + H.fmtSlot(slot) + '.' : 'We are holding your time for 30 minutes. Pay from My account to confirm it.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/me' }, 'Go to My account'), h('a', { class: 'btn ghost', href: '#/door/' + a.door }, 'Back to ' + a.door)));
       });
-    } }, 'Book and pay');
+    } }, a.door === 'Fitness' ? 'Send booking request' : 'Book and pay');
 
-    wrap.append(h('p', { class: 'mute' }, 'Times are Lagos time (WAT). You pay now, and the money is released to ' + a.display_name + ' only after your session.'),
+    wrap.append(h('p', { class: 'mute' }, a.door === 'Fitness' ? 'Times are Lagos time (WAT). ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.' : 'Times are Lagos time (WAT). You pay now, and the money is released to ' + a.display_name + ' only after your session.'),
       svcBox, H.field('How often', repeatSel), H.field('Day', dateSel), h('label', {}, 'Time'), slotsBox,
       H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, btn, out);
     drawSlots();
