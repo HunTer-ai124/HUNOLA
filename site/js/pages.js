@@ -249,18 +249,18 @@
     const rs = rev.data || [], avg = rs.length ? rs.reduce((s, x) => s + x.rating, 0) / rs.length : 0;
     v.append(h('a', { href: a.door === 'Stylist' ? '#/door/Stylist/book' : '#/door/' + a.door, class: 'back' }, '\u2039 ' + a.door + ' door'));
     const left = h('div', { class: 'col' });
-    left.append(h('div', { class: 'glass card prohead' }, H.avatar(a), h('div', {},
+    left.append(h('div', { class: 'glass card clear prohead' }, H.avatar(a), h('div', {},
       h('h2', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified by Hun\u1ECDl\u00E1') : h('span', { class: 'mute' }, 'Not yet verified'),
       rs.length ? h('p', { class: 'star' }, H.stars(avg), ' ', h('span', { class: 'mute' }, avg.toFixed(1) + ' from ' + rs.length + ' review' + (rs.length > 1 ? 's' : ''))) : h('p', { class: 'mute' }, 'No reviews yet'),
       a.tagline ? h('p', {}, a.tagline) : null)));
     if (a.status !== 'approved') left.append(H.note('info', 'This page is not public yet. Status ' + a.status + '.'));
-    left.append(h('div', { class: 'glass card' }, h('h3', {}, 'About'), h('p', { class: 'pre' }, a.bio || 'No description yet.'),
+    left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'About'), h('p', { class: 'pre' }, a.bio || 'No description yet.'),
       a.years ? h('p', {}, h('b', {}, 'Experience '), a.years + ' years') : null,
       a.certification ? h('p', {}, h('b', {}, 'Certification '), a.certification) : null,
       a.areas ? h('p', {}, h('b', {}, 'Areas '), a.areas) : null,
       (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
-    { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
-    if (a.base_lat != null) { const mh = h('div', { class: 'glass card' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
+    { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
+    if (a.base_lat != null) { const mh = h('div', { class: 'glass card clear' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
     const prices = h('div', { class: 'glass card clear' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
@@ -269,7 +269,7 @@
     const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
     if (a.door === 'Fitness' && a.status === 'approved') left.append(await classesWall(a.id));
     if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => H.mediaEl(u, 'Work by ' + a.display_name)))));
-    if (rs.length) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
+    if (rs.length) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
     const right = h('div', { class: 'col' });
     right.append(await H.bookingBox(a, items, svc));
     v.append(h('div', { class: 'cols' }, left, right));
@@ -339,7 +339,7 @@
   const when = (iso) => H.fmtSlot(iso);
   // the wall of classes on the Fitness door
   async function classesWall(onlyArtisan) {
-    const box = h('section', { class: 'glass card' }, h('h3', {}, (onlyArtisan ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(+(H.state.settings.class_price || 1500))),
+    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(+(H.state.settings.class_price || 1500))),
       h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are Lagos time.'));
     const out = h('div');
     const list = await H.sb.rpc('list_classes');

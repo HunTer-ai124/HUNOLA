@@ -247,7 +247,7 @@
 
   /* ---------- the booking box ---------- */
   H.bookingBox = async function (a, items, preselect) {
-    const wrap = h('div', { class: 'glass card book' });
+    const wrap = h('div', { class: 'glass card clear book' });
     const st = H.state;
     wrap.append(h('h3', {}, 'Book ' + a.display_name));
     if (!st.user) {
@@ -263,6 +263,8 @@
     }
     const multi = a.door === 'Stylist';
     const picked = new Set();
+    // when only one service can be booked, it is already chosen
+    if (!preselect && !multi && bookable.length === 1) preselect = bookable[0].id;
     const repeatSel = h('select', {}, h('option', { value: '1' }, 'One session'), h('option', { value: '4' }, 'Weekly for 4 weeks'), h('option', { value: '12' }, 'Weekly for 3 months'));
     const nameIn = h('input', { value: (st.profile && st.profile.full_name) || '' });
     const phoneIn = h('input', { value: (st.profile && st.profile.phone) || '', inputmode: 'tel' });
