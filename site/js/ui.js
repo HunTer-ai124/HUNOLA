@@ -1,3 +1,19 @@
+    const upload = (single, withVideo) => h('input', { type: 'file', accept: withVideo ? 'image/*,video/*' : 'image/*', multiple: !single, onchange: async (ev) => {
+      const input = ev.target, files = [...input.files];
+      msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '...'));
+      const failed = [];
+      // each file on its own, so one bad file never blocks the rest
+      for (const f of files) {
+        try { const u = await H.uploadMedia(f); if (single) e.photo_url = u; else e.gallery.push(u); drawThumbs(); }
+        catch (err) {
+          const heic = /heic|heif/i.test((f.type || '') + (f.name || ''));
+          failed.push(f.name + ' ' + (heic ? '(iPhone HEIC pictures cannot be read here, save or share it as JPG first)' : H.errText(err)));
+        }
+      }
+      input.value = '';   // lets you pick the same file again
+      msg.replaceChildren(...(failed.length ? [H.note('err', 'These were not added. ' + failed.join(' | '))] : [H.note('ok', 'Added. Press Save at the bottom to keep them.')]));
+    } });
+
 /* Hunola shared pieces. Slides, menu, provider card, booking box, provider editor. */
 (function () {
   const H = window.H, h = H.h;
