@@ -16,7 +16,7 @@
       if (recovery) { recovery = false; return P.reset(); }
       switch (parts[0]) {
         case '': return await P.home();
-        case 'door': return await P.door(decodeURIComponent(parts[1] || ''));
+        case 'door': return await P.door(decodeURIComponent(parts[1] || ''), parts[2] || '');
         case 'fitness': return await P.fitness(parts[1] || '');
         case 'pro': { const [pid, qs] = (parts[1] || '').split('?'); return await P.pro(pid, new URLSearchParams(qs || '').get('svc')); }
         case 'login': return P.login();
