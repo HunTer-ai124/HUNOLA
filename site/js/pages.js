@@ -179,7 +179,7 @@
       h('div', { class: 'glass card point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
       h('div', { class: 'glass card point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
     v.append(pts);
-    const list = h('div', { class: 'glass card' }, h('h3', {}, 'What we offer'));
+    const list = h('div', { class: 'glass card clear' }, h('h3', {}, 'What we offer'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
     Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
@@ -216,16 +216,20 @@
 
   async function fitnessPersonal(v) {
     const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? c.price : null; };
-    const session = cat('Personal training at your home') || 8000, meal = cat('Meal plan, one week') || 3000;
+    const day = cat('Online training, 1 hour'), meal = cat('Meal plan, one week'), home = cat('Personal training at your home');
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
-    const pt = h('div', { class: 'glass card' }, h('h3', {}, 'Private training session'), h('p', { class: 'mute' }, H.money(session) + ' per session. The minimum booking is two training days.'));
-    [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days'), h('b', {}, H.money(session * d)))));
-    pt.append(h('p', { class: 'mute' }, 'Home visits add a transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
-    const ml = h('div', { class: 'glass card' }, h('h3', {}, 'Meal plan (optional)'), h('p', { class: 'mute' }, H.money(meal) + ' per week. Choose your goal, weight gain or weight loss. It is never added to your booking unless you choose it.'));
-    const pg = h('div', { class: 'glass card' }, h('h3', {}, 'Private fitness programmes'));
+    const pt = h('div', { class: 'glass card clear' }, h('h3', {}, 'Online personal training'),
+      h('p', {}, day ? H.money(day) + ' for each training day, one hour. The minimum is 2 days a week.' : 'Prices are coming soon.'));
+    if (day) [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days a week'), h('b', {}, H.money(day * d)))));
+    pt.append(h('p', {}, 'Pick your days and times when you open a trainer. The trainer accepts first, then you pay.'));
+    const ml = h('div', { class: 'glass card clear' }, h('h3', {}, 'Meal plan (optional)'),
+      h('p', {}, meal ? H.money(meal) + ' per week. Choose your goal, weight gain or weight loss.' : 'Coming soon. Choose your goal, weight gain or weight loss.'));
+    const hm = h('div', { class: 'glass card clear' }, h('h3', {}, 'Personal training at your home'),
+      h('div', { class: 'line' }, h('span', {}, 'Home visits'), h('b', { class: home === null ? 'soon' : '' }, home === null ? 'Coming soon' : H.money(home) + ' per session')));
+    const pg = h('div', { class: 'glass card clear' }, h('h3', {}, 'Private fitness programmes'));
     PROGRAMMES.forEach((n) => pg.append(h('div', { class: 'line' }, h('span', {}, n), h('b', { class: 'soon' }, 'Coming soon'))));
-    v.append(pt, ml, pg, h('h3', {}, 'Choose your trainer'), h('p', { class: 'mute', style: 'color:#fff' }, 'Open a trainer, pick a free time and send your request. The trainer must accept before you pay.'));
+    v.append(pt, hm, ml, pg, h('h3', {}, 'Choose your trainer'), h('p', { class: 'mute', style: 'color:#fff' }, 'Open a trainer, pick a free time and send your request. The trainer must accept before you pay.'));
     const frames = h('div', { class: 'frames' });
     v.append(frames);
     let list = [];
@@ -257,7 +261,7 @@
       (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
     { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
     if (a.base_lat != null) { const mh = h('div', { class: 'glass card' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
-    const prices = h('div', { class: 'glass card' }, h('h3', {}, 'Services and prices'));
+    const prices = h('div', { class: 'glass card clear' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
     Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));

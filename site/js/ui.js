@@ -264,8 +264,6 @@
     const multi = a.door === 'Stylist';
     const picked = new Set();
     const repeatSel = h('select', {}, h('option', { value: '1' }, 'One session'), h('option', { value: '4' }, 'Weekly for 4 weeks'), h('option', { value: '12' }, 'Weekly for 3 months'));
-    const dateSel = h('select');
-    const slotsBox = h('div', { class: 'slots' });
     const nameIn = h('input', { value: (st.profile && st.profile.full_name) || '' });
     const phoneIn = h('input', { value: (st.profile && st.profile.phone) || '', inputmode: 'tel' });
     const AREAS = ['Yaba', 'Onipanu', 'Surulere', 'Ikeja', 'Maryland', 'Ojota', 'Gbagada', 'Magodo', 'Ogba', 'Agege', 'Oshodi', 'Mushin', 'Festac', 'Apapa', 'Ikorodu', 'Lekki', 'Ajah', 'Victoria Island', 'Ikoyi', 'Other area in Lagos'];
@@ -275,7 +273,7 @@
     const notesIn = h('textarea', { rows: '2', placeholder: 'Anything the provider should know (optional)' });
     const out = h('div'), sum = h('div', { class: 'sum' });
     const homeBox = h('div');
-    let slot = null, pin = null, mapCtl = null;
+    let pin = null, mapCtl = null;
 
     // services
     const svcBox = h('div', { class: 'svc' });
@@ -288,7 +286,7 @@
         const inp = h('input', { type: multi ? 'checkbox' : 'radio', name: 'svc', id, checked: c.id === preselect, onchange: () => {
           if (!multi) picked.clear();
           if (inp.checked) picked.add(c.id); else picked.delete(c.id);
-          refresh();
+          drawPickers(); refresh();
         } });
         svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(c.price))));
       });
@@ -301,38 +299,69 @@
     const todayLagos = () => new Date(new Date().toLocaleString('en-US', { timeZone: H.WAT }));
     const dayStr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const base = todayLagos();
-    for (let i = 0; i < 21; i++) {
-      const d = new Date(base); d.setDate(base.getDate() + i);
-      dateSel.append(h('option', { value: dayStr(d) }, d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) + (i === 0 ? ' (today)' : '')));
-    }
 
     const av = {};
     (a.availability || []).forEach((r) => (av[r.weekday] = r));
     const hasAv = (a.availability || []).length > 0;
 
-    async function drawSlots() {
-      slot = null; slotsBox.replaceChildren(h('span', { class: 'mute' }, 'Loading times...'));
-      const day = dateSel.value;
-      const wd = new Date(day + 'T12:00:00+01:00').getUTCDay();
-      const win = hasAv ? av[wd] : { start_hour: 8, end_hour: 20 };
-      const from = new Date(day + 'T00:00:00+01:00'), to = new Date(from.getTime() + 24 * 3600 * 1000);
-      const t = await H.sb.rpc('taken_slots', { p_artisan: a.id, p_from: from.toISOString(), p_to: to.toISOString() });
-      const taken = new Set((t.data || []).map((r) => new Date(r.slot_start).getTime()));
-      slotsBox.replaceChildren();
-      if (!win) { slotsBox.append(h('span', { class: 'mute' }, a.display_name + ' is not free on this day. Try another day.')); refresh(); return; }
-      let any = false;
-      for (let hr = win.start_hour; hr < win.end_hour; hr++) {
-        const when = new Date(day + 'T' + String(hr).padStart(2, '0') + ':00:00+01:00');
-        const label = new Date(when).toLocaleTimeString('en-GB', { timeZone: H.WAT, hour: 'numeric', minute: '2-digit', hour12: true });
-        const dead = when.getTime() < Date.now() + 3600 * 1000 || taken.has(when.getTime());
-        if (!dead) any = true;
-        const b = h('button', { type: 'button', class: 'slot' + (dead ? ' off' : ''), disabled: dead, onclick: () => {
-          slot = when; slotsBox.querySelectorAll('.slot').forEach((x) => x.classList.remove('on')); b.classList.add('on'); refresh();
-        } }, label);
-        slotsBox.append(b);
+    // one day and time picker. Online personal training uses one for each training day.
+    function dayPicker(startIndex) {
+      const dSel = h('select');
+      const sBox = h('div', { class: 'slots' });
+      const titleEl = h('h4', {});
+      let chosen = null;
+      for (let i = 0; i < 21; i++) {
+        const d = new Date(base); d.setDate(base.getDate() + i);
+        dSel.append(h('option', { value: dayStr(d) }, d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) + (i === 0 ? ' (today)' : '')));
       }
-      if (!any) slotsBox.append(h('span', { class: 'mute' }, 'No free times left on this day. Try another day.'));
-      refresh();
+      dSel.selectedIndex = Math.min(startIndex, 20);
+      async function draw() {
+        chosen = null; sBox.replaceChildren(h('span', { class: 'mute' }, 'Loading times...'));
+        const day = dSel.value;
+        const wd = new Date(day + 'T12:00:00+01:00').getUTCDay();
+        const win = hasAv ? av[wd] : { start_hour: 8, end_hour: 20 };
+        const from = new Date(day + 'T00:00:00+01:00'), to = new Date(from.getTime() + 24 * 3600 * 1000);
+        const t = await H.sb.rpc('taken_slots', { p_artisan: a.id, p_from: from.toISOString(), p_to: to.toISOString() });
+        const taken = new Set((t.data || []).map((r) => new Date(r.slot_start).getTime()));
+        sBox.replaceChildren();
+        if (!win) { sBox.append(h('span', { class: 'mute' }, a.display_name + ' is not free on this day. Try another day.')); return; }
+        let any = false;
+        for (let hr = win.start_hour; hr < win.end_hour; hr++) {
+          const when = new Date(day + 'T' + String(hr).padStart(2, '0') + ':00:00+01:00');
+          const label = new Date(when).toLocaleTimeString('en-GB', { timeZone: H.WAT, hour: 'numeric', minute: '2-digit', hour12: true });
+          const dead = when.getTime() < Date.now() + 3600 * 1000 || taken.has(when.getTime());
+          if (!dead) any = true;
+          const b = h('button', { type: 'button', class: 'slot' + (dead ? ' off' : ''), disabled: dead, onclick: () => {
+            chosen = when; sBox.querySelectorAll('.slot').forEach((x) => x.classList.remove('on')); b.classList.add('on');
+          } }, label);
+          sBox.append(b);
+        }
+        if (!any) sBox.append(h('span', { class: 'mute' }, 'No free times left on this day. Try another day.'));
+      }
+      dSel.addEventListener('change', draw);
+      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), h('label', {}, 'Time'), sBox), dSel, titleEl, draw, get slot() { return chosen; } };
+    }
+
+    // online personal training is booked by days per week, at least 2
+    const daysSel = h('select', {}, ...[2, 3, 4, 5].map((n) => h('option', { value: String(n) }, n + ' days a week')));
+    const daysField = H.field('Training days each week', daysSel, 'The minimum is 2 days a week. Each training day has its own time.');
+    const pickersBox = h('div');
+    const pickers = [];
+    function isDays() {
+      const c = bookable.filter((x) => picked.has(x.id));
+      return c.length === 1 && c[0].kind === 'online';
+    }
+    function drawPickers() {
+      const days = isDays();
+      daysField.style.display = days ? '' : 'none';
+      const n = days ? parseInt(daysSel.value, 10) : 1;
+      while (pickers.length < n) { const p = dayPicker(1 + pickers.length * 2); pickers.push(p); p.draw(); }
+      pickers.length = n;
+      pickers.forEach((p, i) => { p.titleEl.textContent = days ? 'Training day ' + (i + 1) : ''; p.titleEl.style.display = days ? '' : 'none'; });
+      pickersBox.replaceChildren(...pickers.map((p) => p.el));
+      repeatSel.options[0].text = days ? 'This week only' : 'One session';
+      repeatSel.options[1].text = days ? 'Every week for 4 weeks' : 'Weekly for 4 weeks';
+      repeatSel.options[2].text = days ? 'Every week for 3 months' : 'Weekly for 3 months';
     }
 
     function totals() {
@@ -340,17 +369,21 @@
       const price = chosen.reduce((s, c) => s + c.price, 0);
       const needsHome = chosen.some((c) => c.transport);
       const transport = needsHome ? H.transportFee() : 0;
-      return { chosen, price, transport, needsHome, perSession: price + transport, n: parseInt(repeatSel.value, 10) };
+      const days = isDays() ? parseInt(daysSel.value, 10) : 1;
+      const weeks = parseInt(repeatSel.value, 10);
+      const perSession = price + transport;
+      return { chosen, price, transport, needsHome, perSession, days, weeks, perWeek: perSession * days, all: perSession * days * weeks };
     }
     function refresh() {
       const t = totals();
       sum.replaceChildren(
-        h('div', { class: 'line' }, h('span', {}, 'Service'), h('b', {}, H.money(t.price))),
+        h('div', { class: 'line' }, h('span', {}, t.days > 1 ? 'Each training day' : 'Service'), h('b', {}, H.money(t.price))),
         t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
-        t.n > 1 ? h('div', { class: 'line' }, h('span', {}, 'Each session'), h('b', {}, H.money(t.perSession))) : null,
-        h('div', { class: 'line' }, h('span', {}, t.n > 1 ? 'Sessions total' : 'Price'), h('b', {}, H.money(t.perSession * t.n))),
-        h('div', { class: 'line' }, h('span', {}, 'Payment processing fee'), h('b', {}, H.money(H.payFee(t.perSession * t.n)))),
-        h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(t.perSession * t.n + H.payFee(t.perSession * t.n)))));
+        t.days > 1 ? h('div', { class: 'line' }, h('span', {}, t.days + ' training days each week'), h('b', {}, H.money(t.perWeek))) : null,
+        t.weeks > 1 ? h('div', { class: 'line' }, h('span', {}, 'Number of weeks'), h('b', {}, String(t.weeks))) : null,
+        h('div', { class: 'line' }, h('span', {}, 'Price'), h('b', {}, H.money(t.all))),
+        h('div', { class: 'line' }, h('span', {}, 'Payment processing fee'), h('b', {}, H.money(H.payFee(t.all)))),
+        h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(t.all + H.payFee(t.all)))));
     }
     // the map is built once, right away, so clients always see it
     const who = a.door === 'Fitness' ? 'trainer' : 'stylist';
@@ -361,14 +394,17 @@
     mapCtl = H.pinMap(mapHolder, (p) => { pin = p; });
     homeBox.append(h('button', { type: 'button', class: 'btn ghost small', onclick: () => mapCtl && mapCtl.locate && mapCtl.locate() }, 'Use my location'));
     refresh();
-    dateSel.addEventListener('change', drawSlots);
+    daysSel.addEventListener('change', () => { drawPickers(); refresh(); });
     repeatSel.addEventListener('change', refresh);
 
     const btn = h('button', { class: 'btn big', onclick: async () => {
       out.replaceChildren();
       const t = totals();
       if (!t.chosen.length) return out.append(H.note('err', 'Choose at least one service.'));
-      if (!slot) return out.append(H.note('err', 'Pick a day and a time.'));
+      const slots = pickers.map((p) => p.slot);
+      if (slots.some((x) => !x)) return out.append(H.note('err', t.days > 1 ? 'Pick a day and a time for each training day.' : 'Pick a day and a time.'));
+      if (new Set(pickers.map((p) => p.dSel.value)).size !== pickers.length) return out.append(H.note('err', 'Pick a different day for each training day.'));
+      if (a.door === 'Fitness' && isDays() && slots.length < 2) return out.append(H.note('err', 'Online training needs at least 2 days a week.'));
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
@@ -377,8 +413,8 @@
         if (!hf.data) return out.append(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe.'), h('a', { class: 'btn small', href: '#/health' }, 'Open the health form'));
       }
       btn.disabled = true;
-      const r = await H.sb.rpc('create_booking', {
-        p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slot: slot.toISOString(), p_repeat_weeks: t.n,
+      const r = await H.sb.rpc('create_booking_days', {
+        p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slots: slots.map((x) => x.toISOString()), p_repeat_weeks: t.weeks,
         p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: notesIn.value || '',
       });
       if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
@@ -388,24 +424,18 @@
         H.callFn({ kind: 'booking_requested', group_id: row.group_id });
         wrap.replaceChildren(
           h('h3', {}, 'Request sent to ' + a.display_name),
-          h('p', {}, 'Your request for ' + H.fmtSlot(slot) + ' is with ' + a.display_name + '. You have not been charged.'),
+          h('p', {}, 'Your request for ' + slots.map((x) => H.fmtSlot(x)).join(' and ') + (t.weeks > 1 ? ', repeated every week for ' + t.weeks + ' weeks,' : '') + ' is with ' + a.display_name + '. You have not been charged.'),
           h('p', { class: 'mute' }, 'When ' + a.display_name + ' accepts, we email you and you pay from My account to confirm. If ' + a.display_name + ' cannot make it, you will see why and can send the same booking to another ' + (a.door === 'Fitness' ? 'trainer' : 'stylist') + ' close to you.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/me' }, 'Go to My account'), h('a', { class: 'btn ghost', href: '#/door/' + a.door }, 'Back to ' + a.door)));
         return;
       }
-      H.payGroup(row.group_id, row.total, (ok, closed) => {
-        btn.disabled = false;
-        wrap.replaceChildren(
-          h('h3', {}, ok ? 'Booked and paid' : 'Booking saved, payment still needed'),
-          h('p', {}, ok ? 'Your session with ' + a.display_name + ' is confirmed for ' + H.fmtSlot(slot) + '.' : 'We are holding your time for 30 minutes. Pay from My account to confirm it.'),
-          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/me' }, 'Go to My account'), h('a', { class: 'btn ghost', href: '#/door/' + a.door }, 'Back to ' + a.door)));
-      });
     } }, 'Send booking request');
 
     wrap.append(h('p', { class: 'mute' }, 'Times are Lagos time (WAT). ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
-      svcBox, H.field('How often', repeatSel), H.field('Day', dateSel), h('label', {}, 'Time'), slotsBox,
+      svcBox, daysField, H.field('How often', repeatSel), pickersBox,
       H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, btn, out);
-    drawSlots();
+    drawPickers();
+    refresh();
     return wrap;
   };
 
