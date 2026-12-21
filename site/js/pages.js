@@ -91,11 +91,13 @@
     return root;
   }
 
-  P.door = async function (door) {
+  P.door = async function (door, sub) {
     if (!H.DOORS.includes(door)) return view().append(H.note('err', 'We could not find that door.'));
+    if (door === 'Fitness') return P.fitness('');
+    if (door === 'Stylist' && sub !== 'book') return stylistWelcome();
     const v = view(), info = DOOR_INFO[door];
     const items = H.state.catalog.filter((c) => c.door === door);
-    v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'));
+    v.append(h('a', { href: door === 'Stylist' ? '#/door/Stylist' : '#/', class: 'back' }, door === 'Stylist' ? '\u2039 Stylist' : '\u2039 Back to the doors'));
 
     const left = h('div', { class: 'wall red' }, h('h2', { class: 'wtitle' }, door === 'Fitness' ? 'Our trainers' : 'Our stylists'));
     const right = h('div', { class: 'wall blue' }, h('h2', { class: 'wtitle' }, 'Price list'));
@@ -164,6 +166,74 @@
     if (door === 'Fitness') v.append(await classesWall());
   };
 
+
+
+  /* ---------- the Stylist door. The brand and what we offer first, then the stylists ---------- */
+  function stylistWelcome() {
+    const v = view();
+    const items = H.state.catalog.filter((c) => c.door === 'Stylist');
+    v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Stylist'), h('p', { class: 'roomline' }, 'Barbers and stylists who come to your door.')));
+    const pts = h('div', { class: 'pointgrid' },
+      h('div', { class: 'glass card point' }, h('h3', {}, 'We come to you'), h('p', { class: 'mute' }, 'Home service across Lagos. Your stylist travels to your location, with their own tools.')),
+      h('div', { class: 'glass card point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
+      h('div', { class: 'glass card point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
+    v.append(pts);
+    const list = h('div', { class: 'glass card' }, h('h3', {}, 'What we offer'));
+    const groups = {};
+    items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
+    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    if (!items.length) list.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
+    v.append(list);
+    v.append(h('div', { class: 'glass card' }, h('h3', {}, 'How it works'),
+      h('ol', { class: 'steps' }, h('li', {}, 'Choose your services and a time.'), h('li', {}, 'Send your booking request to your stylist.'), h('li', {}, 'Your stylist accepts, or tells you why not.'), h('li', {}, 'Pay safely on the page, and your stylist comes to you.'))));
+    v.append(h('a', { class: 'btn big', href: '#/door/Stylist/book' }, 'See the stylists and book'));
+  }
+
+  /* ---------- the Fitness door. Two big choices first, Group Training and Personal Training ---------- */
+  const COMMUNITIES = ['Aerobics', 'Yoga', 'Pilates', 'HIIT', 'AB Blast', 'Dance', 'Butt and Glutes', 'Running', 'Spinning', 'Football'];
+  const PROGRAMMES = ['Butt and Glutes', 'AB Blast', 'Pilates', 'HIIT', 'Boxing'];
+  P.fitness = async function (sub) {
+    const v = view();
+    if (sub === 'personal') return fitnessPersonal(v);
+    if (sub === 'group') return fitnessGroup(v);
+    v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Fitness'), h('p', { class: 'roomline' }, 'Choose how you want to train.')),
+      h('div', { class: 'signs' },
+        h('a', { class: 'sign', href: '#/fitness/group' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('span', { class: 'btn' }, 'Open Group Training')),
+        h('a', { class: 'sign', href: '#/fitness/personal' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING'), h('p', {}, 'Private sessions with a certified trainer, an optional meal plan and private programmes.'), h('span', { class: 'btn' }, 'Open Personal Training'))));
+  };
+
+  async function fitnessGroup(v) {
+    v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Group Training'), h('p', { class: 'roomline' }, 'Fitness communities, trained live online.')));
+    const grid = h('div', { class: 'commgrid' });
+    COMMUNITIES.forEach((n) => grid.append(h('div', { class: 'glass card comm' }, h('h3', {}, n + ' Community'),
+      h('div', { class: 'vidsoon' }, 'Video coming soon'), h('p', { class: 'mute' }, 'Membership opens soon.'))));
+    v.append(h('h3', {}, 'Our communities'), grid);
+    v.append(h('h3', {}, 'Join a class today'), await classesWall());
+  }
+
+  async function fitnessPersonal(v) {
+    const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? c.price : null; };
+    const session = cat('Personal training at your home') || 8000, meal = cat('Meal plan, one week') || 3000;
+    v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
+    const pt = h('div', { class: 'glass card' }, h('h3', {}, 'Private training session'), h('p', { class: 'mute' }, H.money(session) + ' per session. The minimum booking is two training days.'));
+    [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days'), h('b', {}, H.money(session * d)))));
+    pt.append(h('p', { class: 'mute' }, 'Home visits add a transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
+    const ml = h('div', { class: 'glass card' }, h('h3', {}, 'Meal plan (optional)'), h('p', { class: 'mute' }, H.money(meal) + ' per week. Choose your goal, weight gain or weight loss. It is never added to your booking unless you choose it.'));
+    const pg = h('div', { class: 'glass card' }, h('h3', {}, 'Private fitness programmes'));
+    PROGRAMMES.forEach((n) => pg.append(h('div', { class: 'line' }, h('span', {}, n), h('b', { class: 'soon' }, 'Coming soon'))));
+    v.append(pt, ml, pg, h('h3', {}, 'Choose your trainer'), h('p', { class: 'mute', style: 'color:#fff' }, 'Open a trainer, pick a free time and send your request. The trainer must accept before you pay.'));
+    const frames = h('div', { class: 'frames' });
+    v.append(frames);
+    let list = [];
+    try { list = await H.loadProviders('Fitness'); } catch (e) { frames.append(H.note('err', 'We could not load trainers. ' + H.errText(e))); }
+    if (!list.length) frames.append(h('p', { class: 'mute', style: 'color:#fff' }, 'Trainers are joining soon.'));
+    list.forEach((a) => frames.append(frame(a, null)));
+  }
+
   /* ---------- a provider's page ---------- */
   P.pro = async function (id, svc) {
     const v = view();
@@ -173,7 +243,7 @@
     const items = H.state.catalog.filter((c) => a.services.some((s) => s.catalog_id === c.id));
     const rev = await H.sb.from('public_reviews').select('*').eq('artisan_id', id).order('done_at', { ascending: false }).limit(10);
     const rs = rev.data || [], avg = rs.length ? rs.reduce((s, x) => s + x.rating, 0) / rs.length : 0;
-    v.append(h('a', { href: '#/door/' + a.door, class: 'back' }, '\u2039 ' + a.door + ' door'));
+    v.append(h('a', { href: a.door === 'Stylist' ? '#/door/Stylist/book' : '#/door/' + a.door, class: 'back' }, '\u2039 ' + a.door + ' door'));
     const left = h('div', { class: 'col' });
     left.append(h('div', { class: 'glass card prohead' }, H.avatar(a), h('div', {},
       h('h2', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified by Hun\u1ECDl\u00E1') : h('span', { class: 'mute' }, 'Not yet verified'),
@@ -516,7 +586,7 @@
           card.append(h('div', { class: 'row' },
             h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total + H.payFee(total)) + ' now (includes ' + H.money(H.payFee(total)) + ' processing fee)'),
             h('button', { class: 'btn ghost small', onclick: async () => { for (const b of unpaid) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel unpaid')),
-            h('p', { class: 'mute' }, first.accepted_at ? 'Your time is held for ' + ((H.state.settings && H.state.settings.pay_minutes) || 60) + ' minutes after the trainer accepted.' : 'Unpaid times are held for 30 minutes.'), out);
+            h('p', { class: 'mute' }, first.accepted_at ? 'Your time is held for ' + ((H.state.settings && H.state.settings.pay_minutes) || 60) + ' minutes after ' + first.artisan_name + ' accepted.' : 'Unpaid times are held for 30 minutes.'), out);
         }
         const waiting = g.filter((b) => b.status === 'requested');
         if (waiting.length) {
@@ -524,10 +594,11 @@
           card.append(h('p', { class: 'mute' }, 'Waiting for ' + first.artisan_name + ' to accept. You have not been charged. You will get an email.'),
             h('button', { class: 'btn ghost small', onclick: async () => { for (const b of waiting) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out2.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel request'), out2);
         }
+        if (unpaid.length && first.response_note) card.append(h('p', {}, h('b', {}, 'Note from ' + first.artisan_name + '. '), first.response_note));
         if (g.some((b) => ['declined', 'expired'].includes(b.status))) {
           const d1 = g.find((b) => ['declined', 'expired'].includes(b.status));
-          card.append(h('p', { class: 'mute' }, d1.status === 'declined' ? (first.artisan_name + ' could not take this booking.' + (d1.decline_reason ? ' Reason ' + d1.decline_reason : '')) : (first.artisan_name + ' did not answer in time.') + ' You were not charged.'),
-            h('a', { class: 'btn small', href: '#/door/Fitness' }, 'Pick another trainer'));
+          card.append(h('p', { class: 'mute' }, (d1.status === 'declined' ? (first.artisan_name + ' could not take this booking.' + (d1.response_note ? ' Note from ' + first.artisan_name + '. ' + d1.response_note.replace(/[.\s]+$/, '') + '.' : '')) : (first.artisan_name + ' did not answer in time.')) + ' You were not charged.'));
+          card.append(nearbyBox(d1, draw));
         }
         if (g.some((b) => ['paid', 'done_pending', 'done'].includes(b.status))) {
           const first2 = g.find((b) => ['paid', 'done_pending', 'done'].includes(b.status));
@@ -538,6 +609,43 @@
     };
     await draw();
   }
+
+  // after a decline, show other providers close to the client and let them send the same booking
+  function nearbyBox(b, after) {
+    const box = h('div', { class: 'nearby' }, h('h4', {}, 'Send the same booking to someone close to you'), h('span', { class: 'mute' }, 'Loading...'));
+    (async () => {
+      const me = await H.sb.from('artisans').select('door').eq('id', b.artisan_id).maybeSingle();
+      const door = me.data && me.data.door;
+      let list = [];
+      try { list = door ? await H.loadProviders(door) : []; } catch (e) { /* shown below */ }
+      list = list.filter((x) => x.id !== b.artisan_id);
+      const km = (x) => {
+        if (b.lat == null || x.base_lat == null) return null;
+        const R = 6371, rad = (d) => d * Math.PI / 180, dLa = rad(x.base_lat - b.lat), dLo = rad(x.base_lng - b.lng);
+        const q = Math.sin(dLa / 2) ** 2 + Math.cos(rad(b.lat)) * Math.cos(rad(x.base_lat)) * Math.sin(dLo / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(q));
+      };
+      list.forEach((x) => (x.km = km(x)));
+      list.sort((x, y) => (x.km === null) - (y.km === null) || (x.km || 0) - (y.km || 0));
+      box.replaceChildren(h('h4', {}, 'Send the same booking to someone close to you'));
+      if (!list.length) return box.append(h('p', { class: 'mute' }, 'No other provider is available yet. Please try again later.'));
+      list.slice(0, 5).forEach((x) => {
+        const out = h('div');
+        box.append(h('div', { class: 'line' }, h('span', {}, x.display_name + (x.km !== null ? ' \u00B7 about ' + Math.max(1, Math.round(x.km)) + ' km away' : '')),
+          h('button', { class: 'btn small', onclick: async () => {
+            out.replaceChildren();
+            const r = await H.sb.rpc('rebook_booking', { p_group: b.group_id, p_artisan: x.id });
+            if (r.error) return out.append(H.note('err', H.errText(r.error)));
+            const row = Array.isArray(r.data) ? r.data[0] : r.data;
+            H.callFn({ kind: 'booking_requested', group_id: row.group_id });
+            H.toast('Request sent to ' + x.display_name + '.');
+            after();
+          } }, 'Send request')), out);
+      });
+    })();
+    return box;
+  }
+
   const label = (s) => ({ requested: 'Waiting for the trainer', declined: 'Declined', expired: 'No answer, closed', awaiting_payment: 'Accepted, waiting for payment', paid: 'Paid', done_pending: 'Trainer says done', done: 'Done', cancelled: 'Cancelled' }[s] || s);
   function waLink(b) {
     const holder = h('div');
@@ -585,8 +693,8 @@
     (w.data || []).slice(0, 12).forEach((x) => wal.append(h('div', { class: 'line' }, h('span', {}, x.kind === 'payout' ? 'Paid out' : x.note || 'Session'), h('span', { class: 'mute' }, H.fmtDate(x.created_at)), h('b', { class: x.amount < 0 ? 'neg' : '' }, (x.amount < 0 ? '-' : '+') + H.money(Math.abs(x.amount))))));
     v.append(wal);
     if (art.door === 'Fitness') await trainerClasses(v, art);
-    // booking requests waiting for my answer (Fitness)
-    if (art.door === 'Fitness') {
+    // booking requests waiting for my answer
+    {
       const reqBox = h('div'); v.append(reqBox);
       const drawReq = async () => {
         reqBox.replaceChildren();
@@ -596,13 +704,13 @@
         const groups = {};
         rq.data.forEach((b) => (groups[b.group_id] = groups[b.group_id] || []).push(b));
         Object.values(groups).forEach((g) => {
-          const f = g[0], out3 = h('div'), why = h('input', { placeholder: 'Reason if you decline (optional)' });
+          const f = g[0], out3 = h('div'), why = h('input', { placeholder: 'For example, I can come to your area at that time' });
           const answer = async (yes) => {
             out3.replaceChildren();
-            const x = await H.sb.rpc('respond_booking', { p_group: f.group_id, p_accept: yes, p_reason: yes ? '' : why.value });
+            const x = await H.sb.rpc('respond_booking', { p_group: f.group_id, p_accept: yes, p_note: why.value });
             if (x.error) return out3.append(H.note('err', H.errText(x.error)));
             H.callFn({ kind: 'booking_responded', group_id: f.group_id });
-            H.toast(yes ? 'Accepted. The client has been asked to pay.' : 'Declined. The client has been told.');
+            H.toast(yes ? 'Accepted. The client has been asked to pay.' : 'Declined. The client has been told and can send the booking to someone else.');
             drawReq(); draw();
           };
           reqBox.append(h('div', { class: 'glass card bk' }, h('h4', {}, f.service_name),
@@ -612,7 +720,7 @@
             f.notes ? h('p', { class: 'mute' }, 'Note ' + f.notes) : null,
             h('p', { class: 'mute' }, 'The client pays only after you accept.'),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => answer(true) }, 'Accept'), h('button', { class: 'btn ghost small', onclick: () => answer(false) }, 'Decline')),
-            H.field('Reason', why), out3));
+            H.field('Note to the client (optional). Say if you can reach their location, or why you cannot.', why), out3));
         });
       };
       await drawReq();

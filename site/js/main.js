@@ -16,7 +16,8 @@
       if (recovery) { recovery = false; return P.reset(); }
       switch (parts[0]) {
         case '': return await P.home();
-        case 'door': return await P.door(decodeURIComponent(parts[1] || ''));
+        case 'door': return await P.door(decodeURIComponent(parts[1] || ''), parts[2] || '');
+        case 'fitness': return await P.fitness(parts[1] || '');
         case 'pro': { const [pid, qs] = (parts[1] || '').split('?'); return await P.pro(pid, new URLSearchParams(qs || '').get('svc')); }
         case 'login': return P.login();
         case 'signup': return P.signup(decodeURIComponent(parts[1] || ''));
@@ -42,6 +43,7 @@
     const st = H.state.settings;
     const l = H.socialLinks({ instagram: st.social_instagram, x: st.social_x, linkedin: st.social_linkedin, facebook: st.social_facebook, tiktok: st.social_tiktok }, 'socials foot');
     if (l) f.append(l);
+    if (H.role() === 'guest') f.append(h('p', { class: 'mute' }, h('a', { href: '#/join' }, 'Trainer or stylist? Join Hun\u1ECDl\u00E1')));
   };
 
   async function start() {
