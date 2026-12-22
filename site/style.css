@@ -25,7 +25,7 @@ h1,h2,h3,h4{margin:.4em 0}
 .mute{color:var(--mute);font-size:.92rem}
 .hero .mute,main>h2,main>h3,.back{color:#fff}
 main>h2,main>h3{text-shadow:0 2px 8px rgba(0,0,0,.6)}
-.glass{background:rgba(255,255,255,.88);backdrop-filter:blur(12px);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.glass{background:rgba(8,14,30,.26);backdrop-filter:blur(2px);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.18)}
 .card{padding:16px 18px;margin:14px 0}
 .doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin:10px 0}
 .door{display:block;overflow:hidden;text-decoration:none;color:var(--ink);transition:transform .2s}
@@ -246,7 +246,67 @@ img,video,iframe,table{max-width:100%}
 .clearroom .frame h3,.clearroom .frame p{color:var(--ink)}
 
 /* phones, no blur on glass (saves memory) */
-@media (max-width:760px){.glass,.glass.clear,.board.clear,.top{-webkit-backdrop-filter:none;backdrop-filter:none}.glass{background:rgba(255,255,255,.93)}.glass.clear,.board.clear{background:rgba(8,14,30,.5)}}
+@media (max-width:760px){.glass,.glass.clear,.board.clear,.top{-webkit-backdrop-filter:none;backdrop-filter:none}.glass.clear,.board.clear{background:rgba(8,14,30,.5)}}
 
 /* only the yellow button on the two big cards is clickable */
 .sign{pointer-events:none}.sign .btn{pointer-events:auto}
+
+/* ---------- everything see through, silver letters, no white blocks anywhere ---------- */
+.top{background:rgba(8,14,30,.38)}
+.top a,.top button,.top .navlink,.top nav *{color:#eef2f8;text-shadow:0 1px 2px #000;font-weight:800}
+.top .btn{background:var(--gold);color:#2b1a00;text-shadow:none}
+.frame,.frame.create{background:rgba(8,14,30,.26);color:#eef2f8}
+.frame h2,.frame h3,.frame h4,.frame p,.frame span,.frame small,.frame b,.frame .mute{color:#eef2f8;-webkit-text-fill-color:#eef2f8;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.6);font-weight:800}
+.tablewrap{background:rgba(8,14,30,.26)}
+.clear th,.clear td,.clear summary,.clear strong,.clear em,.clear dt,.clear dd,.clear .status,.clear .tablewrap td,.clear .tablewrap th{color:#eef2f8;-webkit-text-fill-color:#eef2f8;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.6);font-weight:700}
+.clear th,.clear td{border-bottom-color:rgba(214,222,235,.35)}
+.clear input,.clear select,.clear textarea{background:rgba(8,14,30,.5);color:#fff;border-color:#cfd6e2;font-weight:700}
+.clear input::placeholder,.clear textarea::placeholder{color:#c9d1de;opacity:1}
+.clear option{color:#14213d;background:#fff}
+.clear .tickrow input{width:auto}
+@media (max-width:760px){.top{background:rgba(8,14,30,.7)}}
+.chip:not(.on){background:rgba(8,14,30,.4);color:#eef2f8;border-color:#cfd6e2;text-shadow:0 1px 2px #000}
+.chip.on{background:var(--gold);color:#2b1a00;border-color:var(--gold)}
+/* message boxes, dark glass too */
+.note{background:rgba(8,14,30,.5);color:#eef2f8;border:1px solid rgba(214,222,235,.5);text-shadow:0 1px 2px #000;font-weight:700}
+.note.ok{background:rgba(10,60,35,.55);color:#b8ffd2;border-color:#6fe3a0}
+.note.err{background:rgba(90,16,16,.6);color:#ffd0cc;border-color:#ff8f87}
+.note.info{background:rgba(8,14,30,.5);color:#eef2f8}
+.s-awaiting_payment,.s-pending{background:rgba(120,80,0,.6);color:#ffe2a8}
+.s-cancelled,.s-rejected{background:rgba(90,16,16,.6);color:#ffd0cc}
+.s-approved,.s-paid,.s-done,.s-accepted,.s-confirmed{background:rgba(10,60,35,.55);color:#b8ffd2}
+.status{border:1px solid rgba(214,222,235,.4)}
+
+
+/* ===== update 22 ===== */
+/* picture and video viewer, opens when a tile is tapped */
+.noscroll{overflow:hidden}
+.viewer{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.93);display:flex;align-items:center;justify-content:center}
+.vstage{max-width:94vw;max-height:86vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.vbig{max-width:94vw;max-height:84vh;border-radius:10px;background:#000;display:block}
+.vfail{color:#fff;margin:0}
+.vclose{position:absolute;top:12px;right:14px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:28px;line-height:1;cursor:pointer;z-index:2}
+.vnav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:64px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:38px;cursor:pointer;border-radius:10px;z-index:2}
+.vnav.prev{left:8px}.vnav.next{right:8px}
+.vcount{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#fff;font-weight:700}
+/* a small clickable picture or video in a gallery */
+.mtile{position:relative;padding:0;border:0;background:#0b1220;border-radius:12px;overflow:hidden;cursor:pointer;aspect-ratio:1;display:block;width:100%}
+.mtile img,.mtile video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;pointer-events:none}
+.th{cursor:pointer}
+.th .play{width:30px;height:30px;font-size:12px}
+.gal{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.gal .mtile{aspect-ratio:1}
+/* home headline that fades between two lines */
+.rotate{display:grid;min-height:2.4em}
+.rotate span{grid-area:1/1;opacity:0;transition:opacity 1.8s ease;display:block}
+.rotate span.on{opacity:1}
+/* communities */
+.comm{display:flex;flex-direction:column;gap:8px}
+.comm .thumbpic{height:110px;border-radius:12px;background:#0b1220 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:700}
+.comm .meta{display:flex;gap:12px;flex-wrap:wrap}
+.post{display:flex;flex-direction:column;gap:8px}
+.post .who{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.post .gal{margin-top:4px}
+.post .pbody{white-space:pre-wrap;margin:0}
+.postbox textarea{width:100%}
