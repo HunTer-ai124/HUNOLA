@@ -1,19 +1,3 @@
-    const upload = (single, withVideo) => h('input', { type: 'file', accept: withVideo ? 'image/*,video/*' : 'image/*', multiple: !single, onchange: async (ev) => {
-      const input = ev.target, files = [...input.files];
-      msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '...'));
-      const failed = [];
-      // each file on its own, so one bad file never blocks the rest
-      for (const f of files) {
-        try { const u = await H.uploadMedia(f); if (single) e.photo_url = u; else e.gallery.push(u); drawThumbs(); }
-        catch (err) {
-          const heic = /heic|heif/i.test((f.type || '') + (f.name || ''));
-          failed.push(f.name + ' ' + (heic ? '(iPhone HEIC pictures cannot be read here, save or share it as JPG first)' : H.errText(err)));
-        }
-      }
-      input.value = '';   // lets you pick the same file again
-      msg.replaceChildren(...(failed.length ? [H.note('err', 'These were not added. ' + failed.join(' | '))] : [H.note('ok', 'Added. Press Save at the bottom to keep them.')]));
-    } });
-
 /* Hunola shared pieces. Slides, menu, provider card, booking box, provider editor. */
 (function () {
   const H = window.H, h = H.h;
@@ -48,18 +32,24 @@
     return Math.ceil(all / 50) * 50;      // round up to the next 50 naira, so the client sees one clean price
   };
   // the one price a client sees for a service, it already holds our service fee and the payment fee
+  // the words clients see for a service, they promote the brand and the price follows
+  H.promo = function (name) { return name === 'Online training, 1 hour' ? 'Hun\u1ECDl\u00E1 Live, one to one coaching with a certified trainer' : name; };
   H.shown = function (price) { return price === null || price === undefined ? price : H.payTotal(price); };
   // wrap the payment window so it always charges the full amount
   const payWithoutFee = H.payGroup;
+  H.payExact = payWithoutFee;   // group classes cost exactly the class price, no extra
   H.payGroup = function (groupId, total, done) {
     return payWithoutFee(groupId, H.payTotal(total), done);
   };
 
+  H.COMMUNITIES = ['Aerobics', 'Yoga', 'Pilates', 'HIIT', 'AB Blast', 'Dance', 'Butt and Glutes', 'Running', 'Spinning', 'Football'];
+
   /* ---------- pictures and videos ---------- */
-  H.isVideo = (u) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(u || ''));
+  const VID_EXT = 'mp4|mov|webm|m4v|3gp|3g2|avi|mkv|mpg|mpeg|ogv|ogg|flv|wmv|mts|m2ts|hevc';
+  H.isVideo = (u) => new RegExp('\\.(' + VID_EXT + ')(\\?|#|$)', 'i').test(String(u || ''));
   const VIDEO_MAX_MB = 50;   // the free Supabase plan stops files bigger than this
   H.uploadMedia = async function (file) {
-    const isVid = (file.type || '').startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name || '');
+    const isVid = (file.type || '').startsWith('video/') || new RegExp('\\.(' + VID_EXT + ')$', 'i').test(file.name || '');
     if (!isVid) return H.uploadPhoto(file);
     if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error('That video is bigger than ' + VIDEO_MAX_MB + ' MB. Trim it or compress it, then try again.');
     const ext = ((file.name || '').split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -73,6 +63,55 @@
     const url = H.safeUrl(u); if (!url) return null;
     if (H.isVideo(url)) return h('video', { src: url, controls: true, preload: 'metadata', playsinline: true, class: 'vid' });
     return h('img', { src: url, alt: alt || '', loading: 'lazy' });
+  };
+  // a full screen viewer. Tap a picture or video and it opens big. Arrows or swipe move to the next one.
+  H.openViewer = function (urls, start) {
+    const list = urls.filter((u) => H.safeUrl(u));
+    if (!list.length) return;
+    let i = Math.max(0, Math.min(start || 0, list.length - 1));
+    const stage = h('div', { class: 'vstage' });
+    const count = h('div', { class: 'vcount' });
+    const close = () => { document.removeEventListener('keydown', key); box.remove(); document.body.classList.remove('noscroll'); };
+    const draw = () => {
+      stage.replaceChildren();
+      const u = H.safeUrl(list[i]);
+      if (H.isVideo(u)) {
+        const v = h('video', { src: u, controls: true, autoplay: true, playsinline: true, class: 'vbig' });
+        v.addEventListener('error', () => stage.append(h('p', { class: 'vfail' }, 'This video type may not play in your browser. '), h('a', { class: 'btn small', href: u, target: '_blank', rel: 'noopener' }, 'Open or download the video')));
+        stage.append(v);
+      } else stage.append(h('img', { src: u, alt: '', class: 'vbig' }));
+      count.textContent = (i + 1) + ' of ' + list.length;
+    };
+    const go = (d) => { if (list.length < 2) return; i = (i + d + list.length) % list.length; draw(); };
+    const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+    const box = h('div', { class: 'viewer', role: 'dialog', 'aria-label': 'Picture and video viewer', onclick: (e) => { if (e.target === box || e.target === stage) close(); } },
+      h('button', { type: 'button', class: 'vclose', title: 'Close', onclick: close }, '\u00D7'),
+      list.length > 1 ? h('button', { type: 'button', class: 'vnav prev', title: 'Previous', onclick: () => go(-1) }, '\u2039') : null,
+      stage,
+      list.length > 1 ? h('button', { type: 'button', class: 'vnav next', title: 'Next', onclick: () => go(1) }, '\u203A') : null,
+      count);
+    let sx = null;
+    box.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+    document.addEventListener('keydown', key);
+    document.body.classList.add('noscroll');
+    document.body.append(box);
+    draw();
+  };
+  // a small tile for a gallery. Each one opens in the viewer on its own.
+  H.mediaTile = function (u, list, idx, alt) {
+    const url = H.safeUrl(u); if (!url) return null;
+    const vid = H.isVideo(url);
+    const inner = vid ? h('video', { src: url + '#t=0.5', muted: true, preload: 'metadata', playsinline: true }) : h('img', { src: url, alt: alt || '', loading: 'lazy' });
+    return h('button', { type: 'button', class: 'mtile' + (vid ? ' isvid' : ''), title: vid ? 'Play video' : 'Open picture', onclick: () => H.openViewer(list, idx) }, inner, vid ? h('span', { class: 'play' }, '\u25B6') : null);
+  };
+
+  // a person who has not had a welcome email gets one now (the function only sends it once)
+  const loadMeFirst = H.loadMe;
+  H.loadMe = async function () {
+    await loadMeFirst();
+    const p = H.state.profile;
+    if (H.state.user && p && p.welcomed === false && !H.welcomeAsked) { H.welcomeAsked = true; H.callFn({ kind: 'welcome' }); }
   };
 
   // call the Hunola function (same one that confirms payments) for emails
@@ -89,7 +128,7 @@
   H.healthReady = async function (out) {
     const hf = await H.sb.from('health_forms').select('member_id').eq('member_id', H.state.user.id).maybeSingle();
     if (hf.data) return true;
-    out.replaceChildren(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe.'), h('a', { class: 'btn small', href: '#/health' }, 'Open the health form'));
+    out.replaceChildren(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe. When you save it, you come straight back here.'), h('a', { class: 'btn small', href: '#/health', onclick: () => { try { sessionStorage.setItem('hunola_back', location.hash); } catch (x) { /* ignore */ } } }, 'Open the health form'));
     return false;
   };
 
@@ -307,7 +346,7 @@
           if (inp.checked) picked.add(c.id); else picked.delete(c.id);
           drawPickers(); refresh();
         } });
-        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(H.shown(c.price)))));
+        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(c.price)))));
       });
     });
     if (preselect && bookable.some((c) => c.id === preselect)) picked.add(preselect);
@@ -410,7 +449,7 @@
     function refresh() {
       const t = totals();
       sum.replaceChildren(
-        h('p', { class: 'mute' }, (t.chosen.map((c) => c.name).join(' and ') || 'Service') + (t.days > 1 ? ', ' + t.days + ' training days each week' : '') + (t.weeks > 1 ? ', for ' + t.weeks + ' weeks' : '') + (t.transport ? ', transport for the home visit included' : '') + '.'),
+        h('p', { class: 'mute' }, (t.chosen.map((c) => H.promo(c.name)).join(' and ') || 'Service') + (t.days > 1 ? ', ' + t.days + ' training days each week' : '') + (t.weeks > 1 ? ', for ' + t.weeks + ' weeks' : '') + (t.transport ? ', transport for the home visit included' : '') + '.'),
         h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(H.payTotal(t.all)))));
     }
     // the map is built once, right away, so clients always see it
@@ -436,10 +475,7 @@
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
-      if (a.door === 'Fitness') {
-        const hf = await H.sb.from('health_forms').select('member_id').eq('member_id', st.user.id).maybeSingle();
-        if (!hf.data) return out.append(H.note('err', 'Please fill in your quick health form first. It takes two minutes and keeps you safe.'), h('a', { class: 'btn small', href: '#/health' }, 'Open the health form'));
-      }
+      if (a.door === 'Fitness' && !(await H.healthReady(out))) return;
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking_days', {
         p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slots: slots.map((x) => x.toISOString()), p_repeat_weeks: t.weeks,
@@ -490,17 +526,28 @@
     const area = (k, ph, rows) => h('textarea', { rows: rows || 4, placeholder: ph || '', oninput: (ev) => (e[k] = ev.target.value) }, e[k] || '');
 
     const doorSel = h('select', { disabled: !!a.id && !opts.admin, onchange: (ev) => { e.door = ev.target.value; picked.clear(); drawServices(); } }, ...H.DOORS.map((d) => h('option', { value: d, selected: d === e.door }, d === 'Fitness' ? 'Fitness door' : 'Stylist door')));
+    const commSel = h('select', { onchange: (ev) => (e.community = ev.target.value) }, h('option', { value: '' }, 'Choose your community'), ...H.COMMUNITIES.map((c) => h('option', { value: c, selected: c === e.community }, c)));
     const thumbs = h('div', { class: 'thumbs' });
     const drawThumbs = () => {
       thumbs.replaceChildren();
       if (H.safeUrl(e.photo_url)) thumbs.append(h('div', { class: 'th main' }, h('img', { src: H.safeUrl(e.photo_url) }), h('small', {}, 'Profile photo')));
-      e.gallery.forEach((u, i) => H.safeUrl(u) && thumbs.append(h('div', { class: 'th' }, H.isVideo(u) ? h('video', { src: H.safeUrl(u) + '#t=0.5', muted: true, preload: 'metadata' }) : h('img', { src: H.safeUrl(u) }), h('button', { type: 'button', title: 'Remove', onclick: () => { e.gallery.splice(i, 1); drawThumbs(); } }, 'x'))));
+      e.gallery.forEach((u, i) => H.safeUrl(u) && thumbs.append(h('div', { class: 'th', onclick: () => H.openViewer(e.gallery, i) }, H.isVideo(u) ? h('video', { src: H.safeUrl(u) + '#t=0.5', muted: true, preload: 'metadata', playsinline: true }) : h('img', { src: H.safeUrl(u) }), H.isVideo(u) ? h('span', { class: 'play' }, '\u25B6') : null, h('button', { type: 'button', title: 'Remove', onclick: (ev) => { ev.stopPropagation(); e.gallery.splice(i, 1); drawThumbs(); } }, 'x'))));
     };
     const needUser = () => st.user;
     const upload = (single, withVideo) => h('input', { type: 'file', accept: withVideo ? 'image/*,video/*' : 'image/*', multiple: !single, onchange: async (ev) => {
-      msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading...'));
-      try { for (const f of ev.target.files) { const u = await H.uploadMedia(f); if (single) e.photo_url = u; else e.gallery.push(u); } drawThumbs(); msg.replaceChildren(); }
-      catch (err) { msg.replaceChildren(H.note('err', H.errText(err))); }
+      const input = ev.target, files = [...input.files];
+      msg.replaceChildren(h('span', { class: 'mute' }, 'Uploading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '...'));
+      const failed = [];
+      // each file on its own, so one bad file never blocks the rest
+      for (const f of files) {
+        try { const u = await H.uploadMedia(f); if (single) e.photo_url = u; else e.gallery.push(u); drawThumbs(); }
+        catch (err) {
+          const heic = /heic|heif/i.test((f.type || '') + (f.name || ''));
+          failed.push(f.name + ' ' + (heic ? '(iPhone HEIC pictures cannot be read here, save or share it as JPG first)' : H.errText(err)));
+        }
+      }
+      input.value = '';   // lets you pick the same file again
+      msg.replaceChildren(...(failed.length ? [H.note('err', 'These were not added. ' + failed.join(' | '))] : [H.note('ok', 'Added. Press Save at the bottom to keep them.')]));
     } });
 
     const svcBox = h('div', { class: 'svc' });
@@ -513,7 +560,7 @@
         svcBox.append(h('h4', {}, g));
         items.forEach((c) => {
           const cb = h('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => (cb.checked ? picked.add(c.id) : picked.delete(c.id)) });
-          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, c.name), h('b', {}, H.money(H.shown(c.price)))));
+          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(c.price)))));
         });
       });
     }
@@ -544,12 +591,13 @@
       H.field('Specialties, separated by commas', h('input', { value: e.specialties.join(', '), oninput: (ev) => (e.specialties = ev.target.value.split(',').map((x) => x.trim()).filter(Boolean)) })),
       H.field('Certification', inp('certification', 'Name of your certificate, for example NASM CPT'), 'Trainers must be certified. The Hun\u1ECDl\u00E1 team checks it and adds the Verified tick.'),
       H.field('WhatsApp number', h('input', { value: e.whatsapp, placeholder: '08012345678', inputmode: 'tel', oninput: (ev) => (e.whatsapp = ev.target.value) }), 'Clients see it only after they book and pay.'),
+      h('div', { class: 'commpick' }, h('h4', {}, 'Your community (fitness trainers)'), h('p', { class: 'mute' }, 'Pick the community you train people in. Your public classes and posts go there, and clients can find you.'), commSel),
       h('h4', {}, 'Services you offer'), svcBox,
       h('h4', {}, 'Your free hours (Lagos time)'), h('p', { class: 'mute' }, 'Clients can only book inside these hours. Once an hour is booked, nobody else can take it.'), availBox,
       h('h4', {}, 'Your social media'), h('p', { class: 'mute' }, 'Add any you use. A link or just your handle is fine. Clients can follow you from your page.'),
       ...H.SOCIALS.map(([k, name]) => H.field(name, h('input', { value: (e.socials || {})[k] || '', placeholder: name === 'X' ? '@yourhandle' : '@yourhandle or link', oninput: (ev) => { e.socials = { ...(e.socials || {}), [k]: ev.target.value }; } }))),
       h('h4', {}, 'Where are you based?'), h('p', { class: 'mute' }, 'Tap the map to drop a pin where you usually start from. Clients see this area on your page when they book a home visit.'), baseMapBox,
-      h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures and videos of your work. Videos can be up to 50 MB each, mp4 works best. Only post a client\u2019s before and after photos or videos with their agreement.'), upload(false, true), thumbs, msg);
+      h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true), h('p', { class: 'mute' }, 'Pictures and videos of your work. Any phone video works, up to 50 MB each. mp4 or mov plays best. Tap a picture or video to see it big. Only post a client\u2019s before and after photos or videos with their agreement.'), upload(false, true), thumbs, msg);
     drawThumbs();
 
     if (opts.admin) {
@@ -562,8 +610,9 @@
       msg.replaceChildren();
       if (!(e.display_name || '').trim()) return msg.append(H.note('err', 'Please add your name.'));
       if (e.door === 'Fitness' && !(e.certification || '').trim()) return msg.append(H.note('err', 'Fitness trainers must add a certification.'));
+      if (e.door === 'Fitness' && !e.community) return msg.append(H.note('err', 'Please choose your community, so clients can find your classes.'));
       save.disabled = true;
-      const row = { display_name: e.display_name.trim(), door: e.door, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery, base_lat: e.base_lat ?? null, base_lng: e.base_lng ?? null, socials: H.fixSocials(e.socials) };
+      const row = { display_name: e.display_name.trim(), door: e.door, community: e.door === 'Fitness' ? (e.community || null) : null, tagline: e.tagline || '', bio: e.bio || '', years: +e.years || 0, areas: e.areas || '', specialties: e.specialties, certification: e.certification || '', photo_url: e.photo_url || null, gallery: e.gallery, base_lat: e.base_lat ?? null, base_lng: e.base_lng ?? null, socials: H.fixSocials(e.socials) };
       if (opts.admin) { row.status = e.status || 'approved'; row.verified = !!e.verified; }
       let id = a.id;
       try {

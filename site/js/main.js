@@ -26,6 +26,7 @@
         case 'forgot': return P.forgot();
         case 'reset': return P.reset();
         case 'me': return await P.me();
+        case 'community': return await P.community(decodeURIComponent(parts[1] || ''));
         case 'health': return await P.health();
         case 'class': return await P.class(parts[1] || '');
         case 'room': return await P.room(parts[1] || '');
@@ -65,4 +66,11 @@
     H.route();
   }
   document.addEventListener('DOMContentLoaded', start);
+})();
+
+// every glass card gets the see through silver look, also the ones drawn later
+(function () {
+  const mark = () => document.querySelectorAll('.glass:not(.clear)').forEach((e) => e.classList.add('clear'));
+  try { new MutationObserver(mark).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* old browser, ignore */ }
+  mark();
 })();

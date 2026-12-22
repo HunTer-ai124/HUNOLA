@@ -34,9 +34,17 @@
 
   P.home = async function () {
     const v = view();
-    v.append(h('section', { class: 'hero' },
-      h('h1', {}, 'Two doors. One name you can trust.'),
+    const lines = ['Two doors. One name you can trust.', 'Bringing fitness to your doorstep.'];
+    const rot = h('h1', { class: 'rotate' }, lines.map((t, i) => h('span', { class: i === 0 ? 'on' : '' }, t)));
+    v.append(h('section', { class: 'hero' }, rot,
       h('p', { class: 'lead' }, 'Hair, fitness and lifestyle, done properly. Choose a door, tap it, and step inside.')));
+    {   // the two lines swap slowly, each one stays on screen a long time
+      let n = 0;
+      const t = setInterval(() => {
+        if (!rot.isConnected) return clearInterval(t);
+        const sp = [...rot.children]; sp[n].classList.remove('on'); n = (n + 1) % sp.length; sp[n].classList.add('on');
+      }, 9000);
+    }
     v.append(doorsScene(), h('p', { class: 'hint' }, 'Tap the left door for Fitness or the right door for Stylist'));
     v.append(h('div', { class: 'two-btn' }, h('a', { class: 'btn', href: '#/door/Fitness' }, 'Open the Fitness door'), h('a', { class: 'btn', href: '#/door/Stylist' }, 'Open the Stylist door')));
 
@@ -64,7 +72,6 @@
     const fu = H.socialLinks({ instagram: H.state.settings.social_instagram, x: H.state.settings.social_x, linkedin: H.state.settings.social_linkedin, facebook: H.state.settings.social_facebook, tiktok: H.state.settings.social_tiktok });
     if (fu) v.append(h('section', { class: 'glass card follow' }, h('h3', {}, 'Follow Hun\u1ECDl\u00E1'), h('p', { class: 'mute' }, 'See our latest work, tips and offers. Share our posts and help us grow.'), fu));
     const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
-      h('div', { class: 'chips static' }, ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning'].map((x) => h('span', { class: 'chip' }, x + ' \u00B7 coming soon'))),
       h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
     const name = h('input', { placeholder: 'Your name' }), phone = h('input', { placeholder: 'Phone number', inputmode: 'tel' }), what = h('input', { placeholder: 'What needs fixing, for example a leaking tap' });
     const out = h('div');
@@ -110,9 +117,9 @@
       if (proId) board.append(h('p', { class: 'mute' }, 'Tap a service to pick it and book.'));
       Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => {
         const bookable = proId && c.price !== null;
-        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)) + (bookable ? '  \u203A' : '')));
+        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)) + (bookable ? '  \u203A' : '')));
       })));
-      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(H.shown(+(H.state.settings.class_price || 1500))) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
+      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(+(H.state.settings.class_price || 1500)) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     };
     drawBoard(null);
@@ -182,7 +189,7 @@
     const list = h('div', { class: 'glass card clear' }, h('h3', {}, 'What we offer'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
+    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
     if (!items.length) list.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
     v.append(list);
     v.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'How it works'),
@@ -191,7 +198,7 @@
   }
 
   /* ---------- the Fitness door. Two big choices first, Group Training and Personal Training ---------- */
-  const COMMUNITIES = ['Aerobics', 'Yoga', 'Pilates', 'HIIT', 'AB Blast', 'Dance', 'Butt and Glutes', 'Running', 'Spinning', 'Football'];
+  const COMMUNITIES = H.COMMUNITIES;
   const PROGRAMMES = ['Butt and Glutes', 'AB Blast', 'Pilates', 'HIIT', 'Boxing'];
   P.fitness = async function (sub) {
     const v = view();
@@ -208,11 +215,97 @@
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Group Training'), h('p', { class: 'roomline' }, 'Fitness communities, trained live online.')));
     const grid = h('div', { class: 'commgrid' });
-    COMMUNITIES.forEach((n) => grid.append(h('div', { class: 'glass card comm' }, h('h3', {}, n + ' Community'),
-      h('div', { class: 'vidsoon' }, 'Video coming soon'), h('p', { class: 'mute' }, 'Membership opens soon.'))));
+    let counts = {}, latest = {};
+    try {
+      const c = await H.sb.rpc('community_counts'); (c.data || []).forEach((x) => (counts[x.community] = x));
+      const lp = await H.sb.from('community_posts').select('community, media').order('created_at', { ascending: false }).limit(80);
+      (lp.data || []).forEach((x) => { if (!latest[x.community] && (x.media || []).length) latest[x.community] = x.media[0]; });
+    } catch (e) { /* the cards still show without numbers */ }
+    COMMUNITIES.forEach((n) => {
+      const c = counts[n] || { members: 0, posts: 0 }, m = latest[n];
+      const pic = !m ? h('div', { class: 'thumbpic' }, n) : H.isVideo(m) ? h('div', { class: 'thumbpic' }, h('video', { src: H.safeUrl(m) + '#t=0.5', muted: true, preload: 'metadata', playsinline: true, style: 'width:100%;height:100%;object-fit:cover;border-radius:12px' })) : h('div', { class: 'thumbpic', style: 'background-image:url("' + H.safeUrl(m) + '")' });
+      grid.append(h('a', { class: 'glass card comm', href: '#/community/' + encodeURIComponent(n), style: 'text-decoration:none' }, h('h3', {}, n + ' Community'), pic,
+        h('p', { class: 'mute meta' }, h('span', {}, c.members + ' member' + (+c.members === 1 ? '' : 's')), h('span', {}, c.posts + ' post' + (+c.posts === 1 ? '' : 's'))),
+        h('span', { class: 'btn small' }, 'Open and join')));
+    });
     v.append(h('h3', {}, 'Our communities'), grid);
     v.append(h('h3', {}, 'Join a class today'), await classesWall());
   }
+
+  /* ---------- one community, posts, members, classes ---------- */
+  P.community = async function (name) {
+    const v = view(), st = H.state;
+    if (!COMMUNITIES.includes(name)) return v.append(H.note('err', 'We could not find that community.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Back to Group Training'));
+    v.append(h('a', { href: '#/fitness/group', class: 'back' }, '\u2039 Group Training'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, name + ' Community'), h('p', { class: 'roomline' }, 'Posts, classes and people training together.')));
+    // join and leave
+    const top = h('div', { class: 'glass card comm' });
+    const joinOut = h('div');
+    let joined = false, total = 0;
+    try {
+      const cc = await H.sb.rpc('community_counts'); const row = (cc.data || []).find((x) => x.community === name); total = row ? +row.members : 0;
+      if (st.user) { const m = await H.sb.from('community_members').select('member_id').eq('community', name).eq('member_id', st.user.id).maybeSingle(); joined = !!m.data; }
+    } catch (e) { /* ignore */ }
+    const drawTop = () => {
+      top.replaceChildren(h('p', {}, total + ' member' + (total === 1 ? '' : 's') + '. Joining is free.'));
+      const b = h('button', { class: 'btn' + (joined ? ' ghost' : ''), onclick: async () => {
+        joinOut.replaceChildren();
+        if (!st.user) return H.go('#/signup/Fitness');
+        b.disabled = true;
+        const r = joined ? await H.sb.from('community_members').delete().eq('community', name).eq('member_id', st.user.id) : await H.sb.from('community_members').insert({ community: name, member_id: st.user.id });
+        b.disabled = false;
+        if (r.error) return joinOut.append(H.note('err', H.errText(r.error)));
+        joined = !joined; total += joined ? 1 : -1; drawTop();
+      } }, joined ? 'You are in. Leave' : 'Join this community');
+      top.append(b, joinOut);
+    };
+    drawTop();
+    v.append(top);
+    // post box, for approved trainers and the admin
+    const canPost = st.user && (H.role() === 'admin' || (st.mine && st.mine.status === 'approved'));
+    const feed = h('div');
+    if (canPost) {
+      const files = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true });
+      const body = h('textarea', { rows: 3, placeholder: 'Share a workout, a tip or a video for the ' + name + ' community' });
+      const pout = h('div');
+      const go = h('button', { class: 'btn', onclick: async () => {
+        pout.replaceChildren();
+        const picked = [...files.files];
+        if (!body.value.trim() && !picked.length) return pout.append(H.note('err', 'Write something or add a picture or video.'));
+        go.disabled = true; pout.append(h('span', { class: 'mute' }, 'Posting...'));
+        const media = [], failed = [];
+        for (const f of picked) { try { media.push(await H.uploadMedia(f)); } catch (err) { failed.push(f.name + ' ' + H.errText(err)); } }
+        const who = (st.mine && st.mine.display_name) || (st.profile && st.profile.full_name) || 'Hun\u1ECDl\u00E1';
+        const r = await H.sb.from('community_posts').insert({ community: name, author_id: st.user.id, author_name: who, body: body.value.trim(), media });
+        go.disabled = false; pout.replaceChildren();
+        if (r.error) return pout.append(H.note('err', H.errText(r.error)));
+        body.value = ''; files.value = '';
+        pout.append(H.note(failed.length ? 'err' : 'ok', failed.length ? 'Posted, but these files were not added. ' + failed.join(' | ') : 'Posted.'));
+        drawFeed();
+      } }, 'Post');
+      v.append(h('div', { class: 'glass card postbox' }, h('h3', {}, 'Post to ' + name), body, h('p', { class: 'mute' }, 'Add pictures or videos. Any phone video works, up to 50 MB each.'), files, h('p'), go, pout));
+    }
+    // classes of the trainers in this community
+    const pros = await H.sb.from('artisans').select('id').eq('status', 'approved').eq('community', name);
+    const ids = (pros.data || []).map((x) => x.id);
+    v.append(h('h3', {}, 'Classes in this community'), await classesWall(null, ids));
+    v.append(h('h3', {}, 'Posts'), feed);
+    async function drawFeed() {
+      feed.replaceChildren();
+      const r = await H.sb.from('community_posts').select('*').eq('community', name).order('created_at', { ascending: false }).limit(40);
+      if (r.error) return feed.append(H.note('err', 'We could not load the posts. ' + H.errText(r.error)));
+      if (!(r.data || []).length) return feed.append(h('p', { class: 'mute', style: 'color:#fff' }, 'No posts yet. Trainers will share workouts and videos here.'));
+      r.data.forEach((p) => {
+        const card = h('div', { class: 'glass card post' }, h('div', { class: 'who' }, h('b', {}, p.author_name || 'Hun\u1ECDl\u00E1'), h('span', { class: 'mute' }, H.fmtDate(p.created_at))));
+        if (p.body) card.append(h('p', { class: 'pbody' }, p.body));
+        const m = (p.media || []).filter((u) => H.safeUrl(u));
+        if (m.length) card.append(h('div', { class: 'gal' }, m.map((u, i) => H.mediaTile(u, m, i, ''))));
+        if (st.user && (p.author_id === st.user.id || H.role() === 'admin')) card.append(h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Delete this post?')) return; const d = await H.sb.from('community_posts').delete().eq('id', p.id); if (d.error) H.toast(H.errText(d.error)); else drawFeed(); } }, 'Delete'));
+        feed.append(card);
+      });
+    }
+    await drawFeed();
+  };
 
   async function fitnessPersonal(v) {
     const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? c.price : null; };
@@ -220,7 +313,7 @@
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
     const pt = h('div', { class: 'glass card clear' }, h('h3', {}, 'Online personal training'),
-      h('p', {}, day ? H.money(H.shown(day)) + ' for each training day, one hour. The minimum is 2 days a week.' : 'Prices are coming soon.'));
+      h('p', {}, day ? 'Hun\u1ECDl\u00E1 Live. One to one coaching with a certified trainer, from home or anywhere in the world. Your goals, your schedule, real results. Choose 2 to 5 training days a week.' : 'Prices are coming soon.'));
     if (day) [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days a week'), h('b', {}, H.money(H.shown(day * d))))));
     pt.append(h('p', {}, 'Pick your days and times when you open a trainer. The trainer accepts first, then you pay.'));
     const ml = h('div', { class: 'glass card clear' }, h('h3', {}, 'Meal plan (optional)'),
@@ -258,17 +351,18 @@
       a.years ? h('p', {}, h('b', {}, 'Experience '), a.years + ' years') : null,
       a.certification ? h('p', {}, h('b', {}, 'Certification '), a.certification) : null,
       a.areas ? h('p', {}, h('b', {}, 'Areas '), a.areas) : null,
+      a.community ? h('p', {}, h('b', {}, 'Community '), h('a', { href: '#/community/' + encodeURIComponent(a.community) }, a.community + ' Community')) : null,
       (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
     { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
     if (a.base_lat != null) { const mh = h('div', { class: 'glass card clear' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
     const prices = h('div', { class: 'glass card clear' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
+    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
     left.append(prices);
     const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
     if (a.door === 'Fitness' && a.status === 'approved') left.append(await classesWall(a.id));
-    if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => H.mediaEl(u, 'Work by ' + a.display_name)))));
+    if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u, i) => H.mediaTile(u, gal, i, 'Work by ' + a.display_name)))));
     if (rs.length) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
     const right = h('div', { class: 'col' });
     right.append(await H.bookingBox(a, items, svc));
@@ -338,8 +432,8 @@
   /* ---------- public classes ---------- */
   const when = (iso) => H.fmtSlot(iso);
   // the wall of classes on the Fitness door
-  async function classesWall(onlyArtisan) {
-    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(H.shown(+(H.state.settings.class_price || 1500)))),
+  async function classesWall(onlyArtisan, onlyIds) {
+    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan || onlyIds ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(+(H.state.settings.class_price || 1500))),
       h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are shown in your time zone.'));
     const out = h('div');
     const list = await H.sb.rpc('list_classes');
@@ -349,8 +443,8 @@
       (m.data || []).forEach((x) => (mine[x.class_id] = x.status));
     }
     if (list.error) box.append(H.note('err', 'We could not load the classes. ' + H.errText(list.error)));
-    else if (!(list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
-    (list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).forEach((c) => {
+    else if (!(list.data || []).filter((c) => (!onlyArtisan || c.artisan_id === onlyArtisan) && (!onlyIds || onlyIds.includes(c.artisan_id))).length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
+    (list.data || []).filter((c) => (!onlyArtisan || c.artisan_id === onlyArtisan) && (!onlyIds || onlyIds.includes(c.artisan_id))).forEach((c) => {
       const left = c.capacity - c.taken;
       const row = h('div', { class: 'glass card bk' }, h('h4', {}, c.title), h('p', {}, when(c.start_at) + ' \u00B7 ' + c.duration_min + ' min'),
         h('p', { class: 'mute' }, 'With ' + c.trainer_name + (c.notes ? ' \u00B7 ' + c.notes : '')), h('p', { class: 'mute' }, left > 0 ? left + ' of ' + c.capacity + ' places left' : 'Class full'));
@@ -363,8 +457,8 @@
         const r = await H.sb.rpc('join_class', { p_class: c.id });
         if (r.error) { ev.target.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
         const x = Array.isArray(r.data) ? r.data[0] : r.data;
-        H.payGroup(x.group_id, x.total, (ok) => { ev.target.disabled = false; if (ok) H.route(); });
-      } }, 'Join for ' + H.money(H.payTotal(c.price)) + ''));
+        H.payExact(x.group_id, x.total, (ok) => { ev.target.disabled = false; if (ok) H.route(); });
+      } }, 'Join for ' + H.money(c.price)));
       box.append(row);
     });
     box.append(out);
@@ -406,7 +500,7 @@
   async function trainerClasses(v, art) {
     v.append(h('h3', {}, 'My public classes'));
     if (art.status !== 'approved') return v.append(h('p', { class: 'mute' }, 'You can list classes once your page is approved.'));
-    const title = h('input', { placeholder: 'For example HIIT, Yoga, Abs' }), day = h('input', { type: 'date' }), time = h('input', { type: 'time', value: '18:00' });
+    const title = h('input', { placeholder: 'For example HIIT, Yoga, Abs', value: art.community ? art.community + ' class' : '' }), day = h('input', { type: 'date' }), time = h('input', { type: 'time', value: '18:00' });
     const dur = h('select', {}, ...[45, 60, 90].map((n) => h('option', { value: n, selected: n === 60 }, n + ' minutes')));
     const cap = h('input', { type: 'number', min: '2', max: '100', value: '15' }), notes = h('input', { placeholder: 'Short note, for example bring a mat' });
     const out = h('div'), listBox = h('div');
@@ -476,7 +570,9 @@
       const x = await H.sb.from('health_forms').upsert({ member_id: st.user.id, answers: { ...ans, injuries: injuries.value.trim(), goals: goals.value.trim() }, emergency_name: en.value.trim(), emergency_phone: ep.value.trim(), consent: true, updated_at: new Date().toISOString() });
       save.disabled = false;
       if (x.error) return out.append(H.note('err', H.errText(x.error)));
-      out.append(H.note('ok', 'Saved. You can book now.'));
+      out.append(H.note('ok', 'Saved. Taking you back to your booking...'));
+      let back = ''; try { back = sessionStorage.getItem('hunola_back') || ''; sessionStorage.removeItem('hunola_back'); } catch (x) { /* ignore */ }
+      if (back && back !== '#/health') setTimeout(() => H.go(back), 900); else out.append(h('a', { class: 'btn', href: '#/door/Fitness' }, 'Go and book'));
     } }, 'Save my health form');
     v.append(...rows, H.field('Injuries or health notes your trainer should know', injuries), H.field('Your goals', goals),
       H.field('Emergency contact name', en), H.field('Emergency contact phone', ep),
