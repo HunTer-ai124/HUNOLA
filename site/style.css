@@ -205,7 +205,7 @@ img,video,iframe,table{max-width:100%}
 
 /* clear glass cards, the background shows through, bold silver letters (shine on headings and prices) */
 .glass.clear{background:rgba(8,14,30,.26);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border:1px solid rgba(214,222,235,.5);box-shadow:0 6px 24px rgba(0,0,0,.28)}
-.clear h1,.clear h2,.clear h3,.clear h4,.clear p,.clear label,.clear small,.clear b,.clear .line span,.clear .tickrow span,.clear .mute{
+.clear h1,.clear h2,.clear h3,.clear h4,.clear p,.clear label,.clear li,.clear small,.clear b,.clear .line span,.clear .tickrow span,.clear .mute{
   font-weight:800;
   color:transparent;-webkit-text-fill-color:transparent;
   background-image:linear-gradient(105deg,#ffffff 0%,#cfd6e2 22%,#ffffff 42%,#aab4c4 58%,#ffffff 78%,#d9dfe9 100%);
@@ -228,3 +228,14 @@ img,video,iframe,table{max-width:100%}
 @keyframes silverShine{from{background-position:0% 0}to{background-position:-240% 0}}
 @media (prefers-reduced-motion:reduce){.clear h3,.clear h4,.clear b{animation:none}}
 .daypick{margin:6px 0 10px;padding:8px 0;border-top:1px dashed #c5ccd9}
+
+/* stylist booking room, same clear look as the Fitness room */
+.room.clearroom{background:transparent;box-shadow:none;overflow:visible;padding-bottom:0;perspective:none}
+.room.clearroom .wall{background:transparent;transform:none;box-shadow:none;min-height:0}
+.room.clearroom .floor{display:none}
+.clearroom .wtitle{color:#e9eef7;font-weight:800;text-shadow:0 0 3px #000,0 2px 10px rgba(0,0,0,.9)}
+.board.clear{background:rgba(8,14,30,.26);border:1px solid rgba(214,222,235,.5);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:blur(2px)}
+.clear .line.pick:hover{background:rgba(255,255,255,.12)}
+
+.clear ol li::marker{color:#f2a33a;font-weight:800}
+.btn.gold{background:var(--gold);color:#2b1a00}.btn.gold:hover{background:#ffb94f}
