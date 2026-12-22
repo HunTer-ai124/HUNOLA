@@ -497,7 +497,7 @@
 
     wrap.append(h('p', { class: 'mute' }, 'Times are shown in the time zone you choose below. ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
       svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox,
-      H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, btn, out);
+      H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, H.noShowNote(), btn, out);
     drawPickers();
     refresh();
     return wrap;

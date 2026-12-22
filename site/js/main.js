@@ -6,6 +6,7 @@
   let recovery = false;
 
   H.route = async function () {
+    if (H._roomTimer) { clearInterval(H._roomTimer); H._roomTimer = null; }
     const v = H.$('#view');
     v.replaceChildren();
     window.scrollTo(0, 0);
@@ -13,7 +14,8 @@
     const parts = hash.split('/');
     const P = H.pages;
     try {
-      if (recovery) { recovery = false; return P.reset(); }
+      // reset link opened, send the person to the new password box and keep them there
+      if (recovery) { recovery = false; if (location.hash !== '#/reset') { location.hash = '#/reset'; return; } }
       switch (parts[0]) {
         case '': return await P.home();
         case 'door': return await P.door(decodeURIComponent(parts[1] || ''), parts[2] || '');
