@@ -160,7 +160,7 @@ ol,ul{padding-left:22px}
 /* Fitness door, two big signs */
 .signs{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:18px 0}
 .sign{display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:300px;padding:28px;text-decoration:none;color:#fff;border-radius:18px;border:3px solid var(--gold);background:transparent;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .2s}
-.sign:hover{transform:translateY(-5px)}
+.sign{cursor:default}
 .sign h2{font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:.06em;color:#2f9bff;margin:0;text-shadow:0 0 3px #000,0 2px 10px rgba(0,0,0,.9)}
 .sign p{margin:0;font-size:1.05rem;font-weight:700;color:#6bb6ff;text-shadow:0 0 3px #000,0 2px 8px rgba(0,0,0,.9)}
 .signtag{color:var(--gold);font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}
@@ -207,13 +207,11 @@ img,video,iframe,table{max-width:100%}
 .glass.clear{background:rgba(8,14,30,.26);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border:1px solid rgba(214,222,235,.5);box-shadow:0 6px 24px rgba(0,0,0,.28)}
 .clear h1,.clear h2,.clear h3,.clear h4,.clear p,.clear label,.clear li,.clear small,.clear b,.clear .line span,.clear .tickrow span,.clear .mute{
   font-weight:800;
-  color:transparent;-webkit-text-fill-color:transparent;
-  background-image:linear-gradient(105deg,#ffffff 0%,#cfd6e2 22%,#ffffff 42%,#aab4c4 58%,#ffffff 78%,#d9dfe9 100%);
-  background-size:240% 100%;
-  -webkit-background-clip:text;background-clip:text;
-  filter:drop-shadow(0 1px 1px rgba(0,0,0,.9)) drop-shadow(0 0 5px rgba(0,0,0,.55));
+  color:#eef2f8;-webkit-text-fill-color:#eef2f8;
+  text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.6);
 }
-.clear h2,.clear h3,.clear h4,.clear b,.clear .line b{animation:silverShine 6s linear infinite}
+/* one light silver sheen on headings only, no animation and no filters, so phones stay fast */
+.clear h2,.clear h3{background-image:linear-gradient(105deg,#ffffff 0%,#c9d1de 40%,#ffffff 70%,#b7c0cf 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}
 .clear h3{font-size:1.3rem}
 .clear .mute{font-size:.95rem}
 .clear .line{border-bottom:1px solid rgba(214,222,235,.4)}
@@ -226,7 +224,7 @@ img,video,iframe,table{max-width:100%}
 .clear .slot.on{background:var(--gold);border-color:var(--gold);color:#2b1a00;text-shadow:none}
 .clear .tickrow input{accent-color:#f2a33a}
 @keyframes silverShine{from{background-position:0% 0}to{background-position:-240% 0}}
-@media (prefers-reduced-motion:reduce){.clear h3,.clear h4,.clear b{animation:none}}
+@media (prefers-reduced-motion:reduce){x{}}
 .daypick{margin:6px 0 10px;padding:8px 0;border-top:1px dashed #c5ccd9}
 
 /* stylist booking room, same clear look as the Fitness room */
@@ -246,3 +244,9 @@ img,video,iframe,table{max-width:100%}
 .clear .btn.ghost{background:rgba(255,255,255,.1);color:#ffd166;border-color:#ffd166;text-shadow:0 1px 2px #000}
 .clear .note.info{background:rgba(8,14,30,.55);color:#fff}
 .clearroom .frame h3,.clearroom .frame p{color:var(--ink)}
+
+/* phones, no blur on glass (saves memory) */
+@media (max-width:760px){.glass,.glass.clear,.board.clear,.top{-webkit-backdrop-filter:none;backdrop-filter:none}.glass{background:rgba(255,255,255,.93)}.glass.clear,.board.clear{background:rgba(8,14,30,.5)}}
+
+/* only the yellow button on the two big cards is clickable */
+.sign{pointer-events:none}.sign .btn{pointer-events:auto}
