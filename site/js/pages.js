@@ -544,6 +544,21 @@
     ['q6', 'Are you pregnant, or did you give birth in the last 6 months?'],
     ['q7', 'Is there any other reason you should not exercise?'],
   ];
+  // refund, delivery and contact page, shown in the footer (card rules ask for this)
+  P.policy = () => {
+    const v = view();
+    const email = 'seguna670@gmail.com';
+    const sec = (title, ...lines) => h('div', { class: 'glass card' }, h('h3', {}, title), ...lines.map((t) => h('p', {}, t)));
+    v.append(h('h2', {}, 'Hun\u1ECDl\u00E1 policies and contact'),
+      sec('Who we are', 'Hun\u1ECDl\u00E1 is an online marketplace in Lagos, Nigeria. We connect clients with independent fitness trainers and home service providers such as hair stylists. The trainer or stylist delivers the service. Hun\u1ECDl\u00E1 runs the booking and payment.'),
+      sec('What you can book', 'Online personal training by video call, group fitness classes, and other home services as they open. There are no physical goods to deliver.'),
+      sec('How booking and payment work', '1. You send a booking request to a trainer.', '2. The trainer must accept it first. You are not charged before the trainer accepts.', '3. After the trainer accepts, you pay online from My account. Payments are made by card or bank transfer through Paystack. Hun\u1ECDl\u00E1 does not see or store your card details.', '4. Your session happens at the booked time. For online sessions, you join the session room on this site, which opens a video call.'),
+      sec('Delivery', 'Online sessions are delivered by video call at the time you booked. Home services are delivered at the address you give when you book. You will see your booking and the session room under My account.'),
+      sec('Refunds and cancellations', 'If the trainer declines your request or does not accept it in time, you pay nothing.', 'If you tell your trainer before the session starts that you cannot make it, the session is moved to a new time.', 'If the trainer does not join the session, you are refunded.', 'If a class is cancelled by Hun\u1ECDl\u00E1 or the trainer, you are refunded.', 'If you book and pay and then miss a session without telling your trainer, there is no refund and the trainer is paid.', 'Refunds go back to the card or bank account you paid with, through Paystack. Your bank may need some days to show it.'),
+      sec('Contact and customer service', 'Questions, problems or refund requests, please email ' + email + '. Please include the name on your booking and the date of the session so we can help you quickly.'),
+      sec('Your data', 'We only collect what we need to run your booking, such as your name, phone number, email and the health form you choose to fill in. Your trainer sees your health form only after you book with them. We do not sell your data.'));
+  };
+
   P.health = async () => {
     const v = view(), st = H.state;
     if (!st.user) return H.go('#/login');

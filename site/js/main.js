@@ -30,6 +30,7 @@
         case 'me': return await P.me();
         case 'community': return await P.community(decodeURIComponent(parts[1] || ''));
         case 'health': return await P.health();
+        case 'policy': case 'contact': return P.policy();
         case 'class': return await P.class(parts[1] || '');
         case 'room': return await P.room(parts[1] || '');
         case 'admin': return await P.admin();
@@ -47,6 +48,7 @@
     const st = H.state.settings;
     const l = H.socialLinks({ instagram: st.social_instagram, x: st.social_x, linkedin: st.social_linkedin, facebook: st.social_facebook, tiktok: st.social_tiktok }, 'socials foot');
     if (l) f.append(l);
+    f.append(h('p', { class: 'mute' }, h('a', { href: '#/policy' }, 'Refunds, delivery and contact')));
     if (H.role() === 'guest') f.append(h('p', { class: 'mute' }, h('a', { href: '#/join' }, 'Trainer or stylist? Join Hun\u1ECDl\u00E1')));
   };
 
