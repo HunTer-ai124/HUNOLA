@@ -238,4 +238,11 @@ img,video,iframe,table{max-width:100%}
 .clear .line.pick:hover{background:rgba(255,255,255,.12)}
 
 .clear ol li::marker{color:#f2a33a;font-weight:800}
-.btn.gold{background:var(--gold);color:#2b1a00}.btn.gold:hover{background:#ffb94f}
+.btn.amber{background:var(--gold);color:#2b1a00}.btn.amber:hover{background:#ffb94f}
+
+/* on the clear pages any blue writing becomes yellow or white so it can be seen */
+.clear a:not(.btn):not(.soc){color:#ffd166;-webkit-text-fill-color:#ffd166;font-weight:800;text-shadow:0 1px 2px #000}
+.clear .btn:not(.ghost):not(.slot){background:var(--gold);color:#2b1a00;text-shadow:none}
+.clear .btn.ghost{background:rgba(255,255,255,.1);color:#ffd166;border-color:#ffd166;text-shadow:0 1px 2px #000}
+.clear .note.info{background:rgba(8,14,30,.55);color:#fff}
+.clearroom .frame h3,.clearroom .frame p{color:var(--ink)}
