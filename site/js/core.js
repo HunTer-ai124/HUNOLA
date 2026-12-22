@@ -37,7 +37,26 @@
   H.money = (n) => (n === null || n === undefined ? 'Price coming soon' : '\u20A6' + Number(n).toLocaleString('en-NG'));
   H.safeUrl = (u) => (typeof u === 'string' && (/^images\//.test(u) || /^https:\/\//.test(u)) ? u : '');
   H.stars = (n) => '\u2605'.repeat(Math.round(n || 0)) + '\u2606'.repeat(5 - Math.round(n || 0));
-  H.fmtSlot = (iso) => new Date(iso).toLocaleString('en-GB', { timeZone: H.WAT, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  // the time zone a client sees times in. Providers always see Lagos time (WAT).
+  H.clientTz = () => {
+    let z = '';
+    try { z = localStorage.getItem('hunola_tz') || ''; } catch (e) { z = ''; }
+    if (!z) { try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { z = ''; } }
+    return z || H.WAT;
+  };
+  H.setClientTz = (z) => { try { localStorage.setItem('hunola_tz', z); } catch (e) { /* ignore */ } };
+  H.viewTz = () => (H.role() === 'artisan' ? H.WAT : H.clientTz());
+  // short label like GMT+1 for a time zone
+  H.gmt = (z, when) => {
+    try {
+      const p = new Intl.DateTimeFormat('en-GB', { timeZone: z, timeZoneName: 'longOffset' }).formatToParts(when || new Date()).find((x) => x.type === 'timeZoneName');
+      return p ? p.value.replace('GMT', 'GMT') : 'GMT';
+    } catch (e) { return 'GMT'; }
+  };
+  H.fmtSlot = (iso) => {
+    const z = H.viewTz(), d = new Date(iso);
+    return d.toLocaleString('en-GB', { timeZone: z, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) + ' ' + H.gmt(z, d);
+  };
   H.fmtDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { timeZone: H.WAT, day: 'numeric', month: 'short', year: 'numeric' });
   H.errText = (e) => String((e && e.message) || e || 'Something went wrong');
 
@@ -113,7 +132,7 @@
   H.verifyPayment = async function (reference, done) {
     try {
       const { data } = await H.sb.auth.getSession();
-      const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/quick-task', {
+      const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/paystack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token, apikey: cfg.SUPABASE_ANON_KEY },
         body: JSON.stringify({ reference }),

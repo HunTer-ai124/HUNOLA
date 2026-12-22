@@ -34,10 +34,25 @@
     else fee = Math.ceil((total + 100) / 0.985 - total);           // normal payment
     return Math.min(fee, 2000);                                   // Paystack never charges more than 2,000
   };
-  // wrap the payment window so it always charges price plus fee
+  // Hunola service fee, a small percent on top of the price. It pays for marketing the brand. Admin can change it in Settings.
+  H.serviceFee = function (total) {
+    if (!total || total <= 0) return 0;
+    const raw = H.state.settings.service_fee_pct;
+    const pct = raw === undefined || raw === '' || isNaN(parseFloat(raw)) ? 3.5 : parseFloat(raw);
+    return Math.ceil(total * pct / 100);
+  };
+  // everything the client pays, price plus our service fee plus the payment processing fee
+  H.payTotal = function (total) {
+    const base = total + H.serviceFee(total);
+    const all = base + H.payFee(base);
+    return Math.ceil(all / 50) * 50;      // round up to the next 50 naira, so the client sees one clean price
+  };
+  // the one price a client sees for a service, it already holds our service fee and the payment fee
+  H.shown = function (price) { return price === null || price === undefined ? price : H.payTotal(price); };
+  // wrap the payment window so it always charges the full amount
   const payWithoutFee = H.payGroup;
   H.payGroup = function (groupId, total, done) {
-    return payWithoutFee(groupId, total + H.payFee(total), done);
+    return payWithoutFee(groupId, H.payTotal(total), done);
   };
 
   /* ---------- pictures and videos ---------- */
@@ -292,7 +307,7 @@
           if (inp.checked) picked.add(c.id); else picked.delete(c.id);
           drawPickers(); refresh();
         } });
-        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(c.price))));
+        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, c.name), h('b', {}, H.money(H.shown(c.price)))));
       });
     });
     if (preselect && bookable.some((c) => c.id === preselect)) picked.add(preselect);
@@ -308,10 +323,23 @@
     (a.availability || []).forEach((r) => (av[r.weekday] = r));
     const hasAv = (a.availability || []).length > 0;
 
+    // time zone choice. Times are saved as exact moments, so a client anywhere books in their own time.
+    const ZONES = ['Pacific/Honolulu', 'America/Anchorage', 'America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York', 'America/Toronto', 'America/Sao_Paulo', 'Atlantic/Reykjavik', 'Europe/London', 'Africa/Lagos', 'Africa/Accra', 'Europe/Paris', 'Europe/Berlin', 'Africa/Johannesburg', 'Africa/Cairo', 'Africa/Nairobi', 'Europe/Istanbul', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland'];
+    const myTz = H.clientTz();
+    if (!ZONES.includes(myTz)) ZONES.push(myTz);
+    const offMin = (z) => { try { const m = /GMT([+-])(\d\d):(\d\d)/.exec(H.gmt(z)); return m ? (m[1] === '-' ? -1 : 1) * (parseInt(m[2], 10) * 60 + parseInt(m[3], 10)) : 0; } catch (e) { return 0; } };
+    ZONES.sort((x, y) => offMin(x) - offMin(y));
+    const tzSel = h('select', {}, ...ZONES.map((z) => h('option', { value: z }, H.gmt(z) + '  ' + z.split('/').pop().replace(/_/g, ' '))));
+    tzSel.value = myTz;
+    const tzField = H.field('Your time zone', tzSel, 'Times below are shown in your time zone. ' + a.display_name + ' works on Lagos time (GMT+01:00).');
+    const pickers = [];
+    tzSel.addEventListener('change', () => { H.setClientTz(tzSel.value); pickers.forEach((p) => p.draw()); });
+    const timeText = (when) => when.toLocaleTimeString('en-GB', { timeZone: tzSel.value, hour: 'numeric', minute: '2-digit', hour12: true }) + '  \u00B7  ' + when.toLocaleDateString('en-GB', { timeZone: tzSel.value, weekday: 'short', day: 'numeric', month: 'short' });
+
     // one day and time picker. Online personal training uses one for each training day.
     function dayPicker(startIndex) {
       const dSel = h('select');
-      const sBox = h('div', { class: 'slots' });
+      const tSel = h('select', {}, h('option', { value: '' }, 'Loading times...'));
       const titleEl = h('h4', {});
       let chosen = null;
       for (let i = 0; i < 21; i++) {
@@ -320,37 +348,38 @@
       }
       dSel.selectedIndex = Math.min(startIndex, 20);
       async function draw() {
-        chosen = null; sBox.replaceChildren(h('span', { class: 'mute' }, 'Loading times...'));
+        const prev = chosen ? chosen.toISOString() : '';
+        chosen = null; tSel.replaceChildren(h('option', { value: '' }, 'Loading times...'));
         const day = dSel.value;
         const wd = new Date(day + 'T12:00:00+01:00').getUTCDay();
         const win = hasAv ? av[wd] : { start_hour: 8, end_hour: 20 };
         const from = new Date(day + 'T00:00:00+01:00'), to = new Date(from.getTime() + 24 * 3600 * 1000);
         const t = await H.sb.rpc('taken_slots', { p_artisan: a.id, p_from: from.toISOString(), p_to: to.toISOString() });
         const taken = new Set((t.data || []).map((r) => new Date(r.slot_start).getTime()));
-        sBox.replaceChildren();
-        if (!win) { sBox.append(h('span', { class: 'mute' }, a.display_name + ' is not free on this day. Try another day.')); return; }
+        tSel.replaceChildren();
+        if (!win) { tSel.append(h('option', { value: '' }, a.display_name + ' is not free on this day')); return; }
         let any = false;
+        const opts = [];
         for (let hr = win.start_hour; hr < win.end_hour; hr++) {
           const when = new Date(day + 'T' + String(hr).padStart(2, '0') + ':00:00+01:00');
-          const label = new Date(when).toLocaleTimeString('en-GB', { timeZone: H.WAT, hour: 'numeric', minute: '2-digit', hour12: true });
           const dead = when.getTime() < Date.now() + 3600 * 1000 || taken.has(when.getTime());
-          if (!dead) any = true;
-          const b = h('button', { type: 'button', class: 'slot' + (dead ? ' off' : ''), disabled: dead, onclick: () => {
-            chosen = when; sBox.querySelectorAll('.slot').forEach((x) => x.classList.remove('on')); b.classList.add('on');
-          } }, label);
-          sBox.append(b);
+          if (dead) continue;
+          any = true;
+          opts.push(h('option', { value: when.toISOString() }, timeText(when)));
         }
-        if (!any) sBox.append(h('span', { class: 'mute' }, 'No free times left on this day. Try another day.'));
+        if (!any) { tSel.append(h('option', { value: '' }, 'No free times left on this day')); return; }
+        tSel.append(h('option', { value: '' }, 'Choose a time'), ...opts);
+        if (prev && opts.some((o) => o.value === prev)) { tSel.value = prev; chosen = new Date(prev); }
       }
       dSel.addEventListener('change', draw);
-      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), h('label', {}, 'Time'), sBox), dSel, titleEl, draw, get slot() { return chosen; } };
+      tSel.addEventListener('change', () => { chosen = tSel.value ? new Date(tSel.value) : null; });
+      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), H.field('Time', tSel)), dSel, titleEl, draw, get slot() { return chosen; } };
     }
 
     // online personal training is booked by days per week, at least 2
     const daysSel = h('select', {}, ...[2, 3, 4, 5].map((n) => h('option', { value: String(n) }, n + ' days a week')));
     const daysField = H.field('Training days each week', daysSel, 'The minimum is 2 days a week. Each training day has its own time.');
     const pickersBox = h('div');
-    const pickers = [];
     function isDays() {
       const c = bookable.filter((x) => picked.has(x.id));
       return c.length === 1 && c[0].kind === 'online';
@@ -381,13 +410,8 @@
     function refresh() {
       const t = totals();
       sum.replaceChildren(
-        h('div', { class: 'line' }, h('span', {}, t.days > 1 ? 'Each training day' : 'Service'), h('b', {}, H.money(t.price))),
-        t.transport ? h('div', { class: 'line' }, h('span', {}, 'Transport fare (home visit)'), h('b', {}, H.money(t.transport))) : null,
-        t.days > 1 ? h('div', { class: 'line' }, h('span', {}, t.days + ' training days each week'), h('b', {}, H.money(t.perWeek))) : null,
-        t.weeks > 1 ? h('div', { class: 'line' }, h('span', {}, 'Number of weeks'), h('b', {}, String(t.weeks))) : null,
-        h('div', { class: 'line' }, h('span', {}, 'Price'), h('b', {}, H.money(t.all))),
-        h('div', { class: 'line' }, h('span', {}, 'Payment processing fee'), h('b', {}, H.money(H.payFee(t.all)))),
-        h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(t.all + H.payFee(t.all)))));
+        h('p', { class: 'mute' }, (t.chosen.map((c) => c.name).join(' and ') || 'Service') + (t.days > 1 ? ', ' + t.days + ' training days each week' : '') + (t.weeks > 1 ? ', for ' + t.weeks + ' weeks' : '') + (t.transport ? ', transport for the home visit included' : '') + '.'),
+        h('div', { class: 'line big' }, h('span', {}, 'You pay'), h('b', {}, H.money(H.payTotal(t.all)))));
     }
     // the map is built once, right away, so clients always see it
     const who = a.door === 'Fitness' ? 'trainer' : 'stylist';
@@ -435,8 +459,8 @@
       }
     } }, 'Send booking request');
 
-    wrap.append(h('p', { class: 'mute' }, 'Times are Lagos time (WAT). ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
-      svcBox, daysField, H.field('How often', repeatSel), pickersBox,
+    wrap.append(h('p', { class: 'mute' }, 'Times are shown in the time zone you choose below. ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
+      svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox,
       H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, btn, out);
     drawPickers();
     refresh();
@@ -489,7 +513,7 @@
         svcBox.append(h('h4', {}, g));
         items.forEach((c) => {
           const cb = h('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => (cb.checked ? picked.add(c.id) : picked.delete(c.id)) });
-          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, c.name), h('b', {}, H.money(c.price))));
+          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, c.name), h('b', {}, H.money(H.shown(c.price)))));
         });
       });
     }

@@ -179,13 +179,14 @@
   T.settings = async function () {
     const comm = h('input', { type: 'number', min: '0', max: '60', value: H.state.settings.commission_pct }), tr = h('input', { type: 'number', min: '0', value: H.state.settings.transport_fee });
     const cls = h('input', { type: 'number', min: '0', value: H.state.settings.class_price || 1500 });
+    const svc = h('input', { type: 'number', min: '0', max: '20', step: '0.1', value: H.state.settings.service_fee_pct === undefined ? 3.5 : H.state.settings.service_fee_pct });
     const out = h('div');
     const soc = {};
     const socFields = H.SOCIALS.map(([k, name]) => { soc[k] = h('input', { value: H.state.settings['social_' + k] || '', placeholder: '@handle or full link' }); return H.field(name, soc[k]); });
-    return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr), H.field('Group class price per person (naira)', cls, 'Used for every new public class. Classes already listed keep their old price.'),
+    return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr), H.field('Hun\u1ECDl\u00E1 service fee (percent added on top of the price)', svc, 'The client pays this extra. It is not part of the trainer or stylist earnings. 3.5 is the default.'), H.field('Group class price per person (naira)', cls, 'Used for every new public class. Classes already listed keep their old price.'),
       h('h4', {}, 'Hun\u1ECDl\u00E1 social media (shown on the home page and footer)'), ...socFields,
       h('button', { class: 'btn', onclick: async () => {
-        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, { key: 'class_price', value: String(Math.round(+cls.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
+        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, { key: 'service_fee_pct', value: String(+svc.value) }, { key: 'class_price', value: String(Math.round(+cls.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
         if (a.error) return out.replaceChildren(H.note('err', H.errText(a.error)));
         await H.loadBasics(); H.drawFooter(); out.replaceChildren(H.note('ok', 'Saved.'));
       } }, 'Save'), out);
