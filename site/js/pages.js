@@ -187,7 +187,7 @@
     v.append(list);
     v.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'How it works'),
       h('ol', { class: 'steps' }, h('li', {}, 'Choose your services and a time.'), h('li', {}, 'Send your booking request to your stylist.'), h('li', {}, 'Your stylist accepts, or tells you why not.'), h('li', {}, 'Pay safely on the page, and your stylist comes to you.'))));
-    v.append(h('a', { class: 'btn big gold', href: '#/door/Stylist/book' }, 'See the stylists and book'));
+    v.append(h('a', { class: 'btn big amber', href: '#/door/Stylist/book' }, 'See the stylists and book'));
   }
 
   /* ---------- the Fitness door. Two big choices first, Group Training and Personal Training ---------- */

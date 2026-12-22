@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['links', 'Live links'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -54,7 +54,7 @@
   };
 
   // every link that is live, with a copy button, so the team can share them
-  T.links = async function () {
+  T.livelinks = async function () {
     const root = location.origin + '/';
     const w = h('div');
     const row = (name, hash) => {
@@ -127,7 +127,12 @@
     const seats = (cb.data || []).length ? h('div', {}, h('h3', {}, 'Group class seats'), table(['Joined', 'Client', 'Class', 'Trainer', 'Class time', 'Price', 'Status'], cb.data.map((x) => [H.fmtSlot(x.created_at), x.customer_name, x.classes ? x.classes.title : '', x.classes && x.classes.artisans ? x.classes.artisans.display_name : '', x.classes ? H.fmtSlot(x.classes.start_at) : '', H.money(x.price), x.status]))) : h('p', { class: 'mute' }, 'No group class seats yet.');
     if (!r.data.length) return h('div', {}, h('p', { class: 'mute' }, 'No one-to-one bookings yet.'), seats);
     return h('div', {}, h('h3', {}, 'One-to-one bookings'), table(['When', 'Client', 'Provider', 'Service', 'Total', 'Status', ''], r.data.map((b) => [H.fmtSlot(b.slot_start), b.customer_name + ' ' + b.customer_phone, b.artisan_name, b.service_name, H.money(b.total), b.status,
-      ['paid', 'done_pending'].includes(b.status) ? h('button', { class: 'btn small', title: 'Use when the client emailed to say the session was done', onclick: async () => { if (!confirm('Confirm this session as done and pay the trainer wallet?')) return; const x = await H.sb.rpc('admin_confirm', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Confirm done') : ''])), seats);
+      ['paid', 'done_pending'].includes(b.status) ? h('button', { class: 'btn small', title: 'Use when the client emailed to say the session was done', onclick: async () => { if (!confirm('Confirm this session as done and pay the trainer wallet?')) return; const x = await H.sb.rpc('admin_confirm', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else redraw(); } }, 'Confirm done') : (['requested', 'awaiting_payment'].includes(b.status) ? h('button', { class: 'btn ghost small danger', title: 'Frees the time so it can be booked again', onclick: async () => {
+        if (!confirm('Cancel this unpaid request and free the time?')) return;
+        const same = r.data.filter((x) => x.group_id === b.group_id && ['requested', 'awaiting_payment'].includes(x.status));
+        for (const x of same) { const y = await H.sb.rpc('cancel_booking', { p_id: x.id }); if (y.error) { H.toast(H.errText(y.error)); return; } }
+        redraw();
+      } }, 'Cancel request') : '')])), seats);
   };
 
   T.wallets = async function (redraw) {
