@@ -19,7 +19,13 @@
   // a client is in the dollar market when their account says so. A visitor who is not logged in is guessed from the time zone of their device.
   H.isDiaspora = function () {
     const p = H.state.profile;
-    if (p) return p.role === 'member' && p.market === 'diaspora';
+    if (p) {
+      if (p.role !== 'member') return false;
+      if (p.market) return p.market === 'diaspora';
+      // the account has no market saved, so go by the country chosen at signup
+      const c = H.state.user && H.state.user.user_metadata ? H.state.user.user_metadata.country : '';
+      return !!c && c !== 'Other' && !H.WAT_COUNTRIES.includes(c);
+    }
     try { return !WAT_ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return false; }
   };
   H.usdRate = () => parseFloat(H.state.settings.usd_rate) || 1500;
