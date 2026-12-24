@@ -260,11 +260,6 @@
           if (mins <= 30 && mins >= -5 && joined[c.id]) out.push({ id: 'c' + c.id, at: now, title: 'Class starting soon', text: c.title + ' ' + (mins > 0 ? 'starts in ' + mins + ' minutes' : 'is starting now') + ', with ' + joined[c.id] + ' ' + (joined[c.id] > 1 ? 'people' : 'person') + ' joined.', when: H.fmtSlot(c.start_at) });
         });
       }
-      // people who joined this trainer's group classes
-      const cj = await H.sb.from('class_bookings').select('id,customer_name,paid_at,status,classes!inner(title,start_at,artisan_id)').eq('classes.artisan_id', a.id).eq('status', 'paid');
-      (cj.data || []).forEach((x) => {
-        if (x.paid_at && new Date(x.paid_at).getTime() > recent) out.push({ id: 'c' + x.id, at: new Date(x.paid_at).getTime(), title: 'Someone joined your class', text: (x.customer_name || 'A client') + ' joined ' + x.classes.title + '.', when: H.fmtSlot(x.classes.start_at) });
-      });
       H.bellItems = out.sort((x, y) => y.at - x.at).slice(0, 30);
     } catch (e) { /* the bell stays quiet if the check fails */ }
     return H.bellItems;
