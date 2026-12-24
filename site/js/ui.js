@@ -11,6 +11,46 @@
   /* ---------- payment processing fee, paid by the client on top of the price ---------- */
   // Paystack takes about 1.5 percent plus 100 naira (the 100 is skipped under 2,500, and the fee stops at 2,000).
   // We add a fee so that the full price still arrives after Paystack takes its cut.
+  // ---------- two markets. Nigeria and countries on the same time (WAT) pay in naira. Everyone else pays in US dollars. ----------
+  H.WAT_COUNTRIES = ['Nigeria', 'Benin', 'Niger', 'Chad', 'Cameroon', 'Central African Republic', 'Equatorial Guinea', 'Gabon', 'Congo (Republic)', 'DR Congo', 'Angola', 'Algeria', 'Tunisia'];
+  const WAT_ZONES = ['Africa/Lagos', 'Africa/Douala', 'Africa/Libreville', 'Africa/Brazzaville', 'Africa/Kinshasa', 'Africa/Luanda', 'Africa/Malabo', 'Africa/Bangui', 'Africa/Ndjamena', 'Africa/Niamey', 'Africa/Porto-Novo', 'Africa/Algiers', 'Africa/Tunis'];
+  H.COUNTRIES = ['Nigeria', 'Benin', 'Niger', 'Chad', 'Cameroon', 'Central African Republic', 'Equatorial Guinea', 'Gabon', 'Congo (Republic)', 'DR Congo', 'Angola', 'Algeria', 'Tunisia',
+    'Afghanistan', 'Albania', 'Argentina', 'Armenia', 'Australia', 'Austria', 'Azerbaijan', 'Bahamas', 'Bahrain', 'Bangladesh', 'Barbados', 'Belgium', 'Belize', 'Bolivia', 'Botswana', 'Brazil', 'Bulgaria', 'Burkina Faso', 'Burundi', 'Cambodia', 'Canada', 'Cape Verde', 'Chile', 'China', 'Colombia', 'Costa Rica', 'Croatia', 'Cuba', 'Cyprus', 'Czech Republic', 'Denmark', 'Dominican Republic', 'Ecuador', 'Egypt', 'El Salvador', 'Estonia', 'Eswatini', 'Ethiopia', 'Fiji', 'Finland', 'France', 'Gambia', 'Georgia', 'Germany', 'Ghana', 'Greece', 'Guatemala', 'Guinea', 'Guyana', 'Haiti', 'Honduras', 'Hong Kong', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel', 'Italy', 'Ivory Coast', 'Jamaica', 'Japan', 'Jordan', 'Kazakhstan', 'Kenya', 'Kuwait', 'Latvia', 'Lebanon', 'Lesotho', 'Liberia', 'Libya', 'Lithuania', 'Luxembourg', 'Madagascar', 'Malawi', 'Malaysia', 'Mali', 'Malta', 'Mauritius', 'Mexico', 'Morocco', 'Mozambique', 'Namibia', 'Nepal', 'Netherlands', 'New Zealand', 'Nicaragua', 'Norway', 'Oman', 'Pakistan', 'Panama', 'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar', 'Romania', 'Russia', 'Rwanda', 'Saudi Arabia', 'Senegal', 'Serbia', 'Sierra Leone', 'Singapore', 'Slovakia', 'Slovenia', 'Somalia', 'South Africa', 'South Korea', 'South Sudan', 'Spain', 'Sri Lanka', 'Sudan', 'Sweden', 'Switzerland', 'Taiwan', 'Tanzania', 'Thailand', 'Togo', 'Trinidad and Tobago', 'Turkey', 'Uganda', 'Ukraine', 'United Arab Emirates', 'United Kingdom', 'United States', 'Uruguay', 'Venezuela', 'Vietnam', 'Zambia', 'Zimbabwe', 'Other'];
+  // a client is in the dollar market when their account says so. A visitor who is not logged in is guessed from the time zone of their device.
+  H.isDiaspora = function () {
+    const p = H.state.profile;
+    if (p) return p.role === 'member' && p.market === 'diaspora';
+    try { return !WAT_ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return false; }
+  };
+  H.usdRate = () => parseFloat(H.state.settings.usd_rate) || 1500;
+  H.usdPrice = () => parseFloat(H.state.settings.diaspora_usd) || 10;
+  // the price of a catalog service for this client. Online personal training is the dollar price for clients abroad.
+  H.priceOf = function (c) {
+    if (!c || c.price === null || c.price === undefined) return c ? c.price : null;
+    return c.kind === 'online' && H.isDiaspora() ? Math.round(H.usdPrice() * H.usdRate()) : c.price;
+  };
+  const moneyNaira = H.money;
+  // each country's own money, with a rough rate per 1 US dollar. These are estimates only, Paystack takes the real amount.
+  const CUR = { 'United States': ['$', 1], 'Canada': ['CA$', 1.38], 'United Kingdom': ['\u00A3', 0.79], 'Ireland': ['\u20AC', 0.92], 'Germany': ['\u20AC', 0.92], 'France': ['\u20AC', 0.92], 'Italy': ['\u20AC', 0.92], 'Spain': ['\u20AC', 0.92], 'Netherlands': ['\u20AC', 0.92], 'Portugal': ['\u20AC', 0.92], 'Belgium': ['\u20AC', 0.92], 'Austria': ['\u20AC', 0.92], 'Finland': ['\u20AC', 0.92], 'Greece': ['\u20AC', 0.92],
+    'Australia': ['A$', 1.5], 'New Zealand': ['NZ$', 1.65], 'Ghana': ['GH\u20B5', 15], 'Kenya': ['KSh ', 129], 'South Africa': ['R', 18.5], 'Uganda': ['USh ', 3700], 'Tanzania': ['TSh ', 2600], 'Rwanda': ['RF ', 1400], 'Egypt': ['E\u00A3', 48], 'Morocco': ['MAD ', 10], 'Senegal': ['CFA ', 600], 'Ivory Coast': ['CFA ', 600], 'Togo': ['CFA ', 600], 'Mali': ['CFA ', 600], 'Burkina Faso': ['CFA ', 600],
+    'Benin': ['CFA ', 600], 'Niger': ['CFA ', 600], 'Cameroon': ['CFA ', 600], 'Chad': ['CFA ', 600], 'Gabon': ['CFA ', 600], 'Central African Republic': ['CFA ', 600], 'Equatorial Guinea': ['CFA ', 600], 'Congo (Republic)': ['CFA ', 600], 'DR Congo': ['FC ', 2800], 'Angola': ['Kz ', 900], 'Algeria': ['DA ', 135], 'Tunisia': ['DT ', 3.1],
+    'India': ['\u20B9', 84], 'Pakistan': ['Rs ', 280], 'Bangladesh': ['\u09F3', 120], 'China': ['\u00A5', 7.2], 'Japan': ['\u00A5', 150], 'South Korea': ['\u20A9', 1380], 'Singapore': ['S$', 1.34], 'Malaysia': ['RM', 4.4], 'Philippines': ['\u20B1', 57], 'United Arab Emirates': ['AED ', 3.67], 'Saudi Arabia': ['SAR ', 3.75], 'Qatar': ['QAR ', 3.64], 'Turkey': ['TRY ', 34], 'Brazil': ['R$', 5.5], 'Mexico': ['MX$', 18.5], 'Jamaica': ['J$', 157], 'Switzerland': ['CHF ', 0.88], 'Sweden': ['SEK ', 10.5], 'Norway': ['NOK ', 10.8], 'Denmark': ['DKK ', 6.9], 'Poland': ['PLN ', 4] };
+  H.userCountry = () => { const u = H.state.user; return u && u.user_metadata ? u.user_metadata.country || '' : ''; };
+  // a rough local amount from naira, for example " (about \u00A37.90)". Empty when the country is not listed or is already shown in naira or dollars.
+  const localNote = (naira) => {
+    const c = CUR[H.userCountry()];
+    if (!c || c[0] === '$' || H.userCountry() === 'Nigeria') return '';
+    const v = (Number(naira) / H.usdRate()) * c[1];
+    const txt = v >= 100 ? Math.round(v / 10) * 10 : v >= 10 ? String(Math.round(v)) : v.toFixed(2);
+    return ' (about ' + c[0] + Number(txt).toLocaleString('en-US') + ')';
+  };
+  H.money = function (n) {
+    if (n === null || n === undefined) return moneyNaira(n);
+    if (!H.isDiaspora()) return moneyNaira(n) + localNote(n);   // Nigeria side, and countries on Nigeria time get a local estimate too
+    const d = Number(n) / H.usdRate();
+    return '$' + (Math.abs(d - Math.round(d)) < 0.005 ? String(Math.round(d)) : d.toFixed(2)) + localNote(n);
+  };
+
   H.payFee = function (total) {
     if (!total || total <= 0) return 0;
     let fee;
@@ -27,6 +67,7 @@
   };
   // everything the client pays, price plus our service fee plus the payment processing fee
   H.payTotal = function (total) {
+    if (H.isDiaspora()) return total;      // clients abroad pay the dollar price, fees are already inside it
     const base = total + H.serviceFee(total);
     const all = base + H.payFee(base);
     return Math.ceil(all / 50) * 50;      // round up to the next 50 naira, so the client sees one clean price
@@ -312,7 +353,7 @@
     const isAdmin = H.role() === 'admin';
     if (st.mine && st.mine.id === a.id && !isAdmin) { wrap.append(h('p', { class: 'mute' }, 'This is your own page.')); return wrap; }
     if (st.mine && st.mine.id === a.id && isAdmin) wrap.append(H.note('info', 'Admin booking. This is your own page, so you can book it like a client to test or to book for someone. Then accept it from My account.'));
-    const bookable = items.filter((c) => c.price !== null);
+    const bookable = items.filter((c) => c.price !== null).map((c) => ({ ...c, price: H.priceOf(c) }));
     if (!bookable.length) {
       wrap.append(H.note('info', 'Prices for this door are coming soon. Booking opens as soon as they are set.'));
       return wrap;
@@ -329,9 +370,8 @@
     const streetIn = h('input', { placeholder: 'Street, house number or landmark' });
     const areaIn = { get value() { return (areaSel.value ? areaSel.value + ', ' : '') + streetIn.value.trim(); } };
     const notesIn = h('textarea', { rows: '2', placeholder: 'Anything the provider should know (optional)' });
-    // Fitness clients choose the part of the body they want to train
+    // Fitness clients choose the part of the body they want to train, for each training day
     const PROGS = ['Upper body training', 'Lower body training', 'Abs training', 'Full body training'];
-    const progSel = h('select', {}, h('option', { value: '' }, 'Choose a programme type'), ...PROGS.map((x) => h('option', { value: x }, x)));
     const out = h('div'), sum = h('div', { class: 'sum' });
     const homeBox = h('div');
     let pin = null, mapCtl = null;
@@ -349,7 +389,7 @@
           if (inp.checked) picked.add(c.id); else picked.delete(c.id);
           drawPickers(); refresh();
         } });
-        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(c.price)))));
+        svcBox.append(h('label', { class: 'tickrow', for: id }, inp, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(H.priceOf(c))))));
       });
     });
     if (preselect && bookable.some((c) => c.id === preselect)) picked.add(preselect);
@@ -383,6 +423,7 @@
       const dSel = h('select');
       const tSel = h('select', {}, h('option', { value: '' }, 'Loading times...'));
       const titleEl = h('h4', {});
+      const progSel = h('select', {}, h('option', { value: '' }, 'Choose a programme type'), ...PROGS.map((x) => h('option', { value: x }, x)));
       let chosen = null;
       for (let i = 0; i < 21; i++) {
         const d = new Date(base); d.setDate(base.getDate() + i);
@@ -415,7 +456,7 @@
       }
       dSel.addEventListener('change', draw);
       tSel.addEventListener('change', () => { chosen = tSel.value ? new Date(tSel.value) : null; });
-      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), H.field('Time', tSel)), dSel, titleEl, draw, get slot() { return chosen; } };
+      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), H.field('Time', tSel), a.door === 'Fitness' ? H.field('Programme types', progSel, 'The part of the body your trainer will train on this day.') : null), dSel, titleEl, draw, get slot() { return chosen; }, get prog() { return progSel.value; } };
     }
 
     // online personal training is booked by days per week, at least 2
@@ -478,15 +519,20 @@
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
-      if (a.door === 'Fitness' && !progSel.value) return out.append(H.note('err', 'Please choose your programme type.'));
+      if (a.door === 'Fitness' && pickers.some((p) => !p.prog)) return out.append(H.note('err', t.days > 1 ? 'Please choose a programme type for each training day.' : 'Please choose your programme type.'));
       if (a.door === 'Fitness' && !(await H.healthReady(out))) return;
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking_days', {
         p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slots: slots.map((x) => x.toISOString()), p_repeat_weeks: t.weeks,
-        p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: (a.door === 'Fitness' ? 'Programme type, ' + progSel.value + '. ' : '') + (notesIn.value || ''),
+        p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: notesIn.value || '',
       });
       if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
       const row = Array.isArray(r.data) ? r.data[0] : r.data;
+      // save the programme type chosen for each day
+      if (a.door === 'Fitness') {
+        const pr = await H.sb.rpc('set_booking_programmes', { p_group: row.group_id, p_slots: slots.map((x) => x.toISOString()), p_progs: pickers.map((p) => p.prog) });
+        if (pr.error) H.toast('Your request was sent, but the programme types were not saved. ' + H.errText(pr.error));
+      }
       // Every booking goes to the provider first. The client pays only after the provider accepts.
       {
         H.callFn({ kind: 'booking_requested', group_id: row.group_id });
@@ -500,7 +546,7 @@
     } }, 'Send booking request');
 
     wrap.append(h('p', { class: 'mute' }, 'Times are shown in the time zone you choose below. ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
-      svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox, a.door === 'Fitness' ? H.field('Programme types', progSel, 'The part of the body your trainer will train.') : null,
+      svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox,
       H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, H.noShowNote(), btn, out);
     drawPickers();
     refresh();
@@ -589,7 +635,7 @@
         svcBox.append(h('h4', {}, g));
         items.forEach((c) => {
           const cb = h('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => (cb.checked ? picked.add(c.id) : picked.delete(c.id)) });
-          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(c.price)))));
+          svcBox.append(h('label', { class: 'tickrow' }, cb, h('span', {}, H.promo(c.name)), h('b', {}, H.money(H.shown(H.priceOf(c))))));
         });
       });
     }

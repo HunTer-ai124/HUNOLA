@@ -117,7 +117,7 @@
       if (proId) board.append(h('p', { class: 'mute' }, 'Tap a service to pick it and book.'));
       Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => {
         const bookable = proId && c.price !== null;
-        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)) + (bookable ? '  \u203A' : '')));
+        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))) + (bookable ? '  \u203A' : '')));
       })));
       if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(+(H.state.settings.class_price || 1500)) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
@@ -189,7 +189,7 @@
     const list = h('div', { class: 'glass card clear' }, h('h3', {}, 'What we offer'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
+    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))))))));
     if (!items.length) list.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
     v.append(list);
     v.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'How it works'),
@@ -322,7 +322,7 @@
   };
 
   async function fitnessPersonal(v) {
-    const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? c.price : null; };
+    const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? H.priceOf(c) : null; };
     const day = cat('Online training, 1 hour'), meal = cat('Meal plan, one week'), home = cat('Personal training at your home');
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
@@ -387,7 +387,7 @@
     const prices = h('div', { class: 'glass card clear' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(c.price)))))));
+    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))))))));
     left.append(prices);
     const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
     if (a.door === 'Fitness' && a.status === 'approved') left.append(await classesWall(a.id));
@@ -403,13 +403,16 @@
     const isSign = mode !== 'login';
     const name = h('input', { autocomplete: 'name' }), phone = h('input', { inputmode: 'tel', autocomplete: 'tel' }), email = h('input', { type: 'email', autocomplete: 'email' }), pass = h('input', { type: 'password', autocomplete: isSign ? 'new-password' : 'current-password' });
     const out = h('div');
+    let guess = ''; try { guess = ['Africa/Lagos'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'Nigeria' : ''; } catch (e) { guess = ''; }
+    const country = h('select', {}, h('option', { value: '' }, 'Choose your country'), ...H.COUNTRIES.map((x) => h('option', { value: x, selected: x === guess }, x)));
     const submit = async () => {
       out.replaceChildren();
+      if (isSign && role !== 'artisan' && !country.value) return out.append(H.note('err', 'Please choose the country you live in.'));
       if (!email.value.includes('@') || pass.value.length < 8) return out.append(H.note('err', 'Please enter your email and a password of at least 8 characters.'));
       if (isSign && (!name.value.trim() || !phone.value.trim())) return out.append(H.note('err', 'Please add your name and phone number.'));
       btn.disabled = true;
       const r = isSign
-        ? await H.sb.auth.signUp({ email: email.value.trim(), password: pass.value, options: { data: { full_name: name.value.trim(), phone: phone.value.trim(), role: role === 'artisan' ? 'artisan' : 'member' } } })
+        ? await H.sb.auth.signUp({ email: email.value.trim(), password: pass.value, options: { data: { full_name: name.value.trim(), phone: phone.value.trim(), role: role === 'artisan' ? 'artisan' : 'member', country: role === 'artisan' ? 'Nigeria' : country.value } } })
         : await H.sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
       btn.disabled = false;
       if (r.error) return out.append(H.note('err', H.authMsg(r.error)));
@@ -420,6 +423,7 @@
     return h('div', { class: 'glass form' },
       h('h3', {}, mode === 'login' ? 'Welcome back' : role === 'artisan' ? 'Create your provider account' : 'Create your free member account'),
       isSign ? H.field('Full name', name) : null, isSign ? H.field('Phone number', phone) : null,
+      (isSign && role !== 'artisan') ? H.field('Country you live in', country, 'Your prices depend on your country and its time zone. This cannot be changed later.') : null,
       H.field('Email', email), H.field('Password', pass), btn, out,
       mode === 'login'
         ? h('div', {}, h('p', { class: 'mute' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')))
@@ -593,7 +597,8 @@
   };
 
   P.health = async () => {
-    const v = view(), st = H.state;
+    const v0 = view(), st = H.state;
+    const v = h('div', { class: 'hf' }); v0.append(v);
     if (!st.user) return H.go('#/login');
     v.append(h('h2', {}, 'Your quick health form'),
       h('p', { class: 'mute' }, 'Your trainer sees this only after you book with them. It helps them keep you safe. You can change or delete it any time.'));
@@ -618,9 +623,11 @@
       const x = await H.sb.from('health_forms').upsert({ member_id: st.user.id, answers: { ...ans, injuries: injuries.value.trim(), goals: goals.value.trim() }, emergency_name: en.value.trim(), emergency_phone: ep.value.trim(), consent: true, updated_at: new Date().toISOString() });
       save.disabled = false;
       if (x.error) return out.append(H.note('err', H.errText(x.error)));
-      out.append(H.note('ok', 'Saved. Taking you back to your booking...'));
+      out.append(H.note('ok', 'Saved. Opening the trainers...'));
       let back = ''; try { back = sessionStorage.getItem('hunola_back') || ''; sessionStorage.removeItem('hunola_back'); } catch (x) { /* ignore */ }
-      if (back && back !== '#/health') setTimeout(() => H.go(back), 900); else out.append(h('a', { class: 'btn', href: '#/door/Fitness' }, 'Go and book'));
+      // after the form, a client lands on the list of trainers
+      if (!back || back === '#/health' || back === '#/fitness/personal') back = '#/fitness/trainers';
+      setTimeout(() => H.go(back), 600);
     } }, 'Save my health form');
     v.append(...rows, H.field('Injuries or health notes your trainer should know', injuries), H.field('Your goals', goals),
       H.field('Emergency contact name', en), H.field('Emergency contact phone', ep),
@@ -864,6 +871,7 @@
             const r = await H.sb.rpc('rebook_booking', { p_group: b.group_id, p_artisan: x.id });
             if (r.error) return out.append(H.note('err', H.errText(r.error)));
             const row = Array.isArray(r.data) ? r.data[0] : r.data;
+            await H.sb.rpc('copy_booking_programmes', { p_from: b.group_id, p_to: row.group_id });
             H.callFn({ kind: 'booking_requested', group_id: row.group_id });
             H.toast('Request sent to ' + x.display_name + '.');
             after();
@@ -951,8 +959,7 @@
           };
           reqBox.append(h('div', { class: 'glass card bk' }, h('h4', {}, f.service_name),
             h('p', {}, f.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + f.customer_phone }, f.customer_phone)),
-            ...g.map((b) => h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start)), (a.door === 'Fitness' && H.role() !== 'admin') ? null : h('b', {}, 'You earn ' + H.money(b.artisan_amount)))),
-            progOf(f.notes).prog ? h('p', {}, 'Programme ' + progOf(f.notes).prog) : null,
+            ...g.map((b) => h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start) + (b.programme ? ' \u00B7 ' + b.programme : '')), (a.door === 'Fitness' && H.role() !== 'admin') ? null : h('b', {}, 'You earn ' + H.money(b.artisan_amount)))),
             f.mode === 'home' ? h('p', { class: 'mute' }, f.area) : h('p', { class: 'mute' }, 'Online session'),
             progOf(f.notes).rest ? h('p', { class: 'mute' }, 'Note ' + progOf(f.notes).rest) : null,
             h('p', { class: 'mute' }, 'The client pays only after you accept.'),
@@ -975,6 +982,7 @@
       const hideMoney = a.door === 'Fitness' && H.role() !== 'admin';   // Fitness trainers see their wallet only, not prices
       const drawOne = (b) => {
         const pn = progOf(b.notes);
+        if (b.programme) pn.prog = b.programme;
         const card = h('div', { class: 'glass card bk' }, h('h4', {}, H.fmtSlot(b.slot_start) + ' \u00B7 ' + b.service_name),
           h('p', {}, b.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + b.customer_phone }, b.customer_phone)),
           pn.prog ? h('p', {}, 'Programme ' + pn.prog) : null,
