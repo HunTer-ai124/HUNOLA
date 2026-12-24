@@ -329,6 +329,9 @@
     const streetIn = h('input', { placeholder: 'Street, house number or landmark' });
     const areaIn = { get value() { return (areaSel.value ? areaSel.value + ', ' : '') + streetIn.value.trim(); } };
     const notesIn = h('textarea', { rows: '2', placeholder: 'Anything the provider should know (optional)' });
+    // Fitness clients choose the part of the body they want to train
+    const PROGS = ['Upper body training', 'Lower body training', 'Abs training', 'Full body training'];
+    const progSel = h('select', {}, h('option', { value: '' }, 'Choose a programme type'), ...PROGS.map((x) => h('option', { value: x }, x)));
     const out = h('div'), sum = h('div', { class: 'sum' });
     const homeBox = h('div');
     let pin = null, mapCtl = null;
@@ -475,11 +478,12 @@
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
+      if (a.door === 'Fitness' && !progSel.value) return out.append(H.note('err', 'Please choose your programme type.'));
       if (a.door === 'Fitness' && !(await H.healthReady(out))) return;
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking_days', {
         p_artisan: a.id, p_catalog: t.chosen.map((c) => c.id), p_slots: slots.map((x) => x.toISOString()), p_repeat_weeks: t.weeks,
-        p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: notesIn.value || '',
+        p_name: nameIn.value, p_phone: phoneIn.value, p_area: areaIn.value || '', p_lat: pin ? pin.lat : null, p_lng: pin ? pin.lng : null, p_notes: (a.door === 'Fitness' ? 'Programme type, ' + progSel.value + '. ' : '') + (notesIn.value || ''),
       });
       if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
       const row = Array.isArray(r.data) ? r.data[0] : r.data;
@@ -496,7 +500,7 @@
     } }, 'Send booking request');
 
     wrap.append(h('p', { class: 'mute' }, 'Times are shown in the time zone you choose below. ' + a.display_name + ' must accept your request first. You pay only after they accept, and the money is released to them only after your session.'),
-      svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox,
+      svcBox, daysField, H.field('How often', repeatSel), tzField, pickersBox, a.door === 'Fitness' ? H.field('Programme types', progSel, 'The part of the body your trainer will train.') : null,
       H.field('Your name', nameIn), H.field('Phone number', phoneIn), homeBox, H.field('Notes', notesIn), sum, H.noShowNote(), btn, out);
     drawPickers();
     refresh();
@@ -549,6 +553,31 @@
       input.value = '';   // lets you pick the same file again
       msg.replaceChildren(...(failed.length ? [H.note('err', 'These were not added. ' + failed.join(' | '))] : [H.note('ok', 'Added. Press Save at the bottom to keep them.')]));
     } });
+
+    // Fitness trainers (not the admin) only add photos and videos and pick their community.
+    // Everything else on a trainer page is set by the Hun\u1ECDl\u00E1 team so the whole brand looks the same.
+    const restricted = !!a.id && a.door === 'Fitness' && !opts.admin && H.role() !== 'admin';
+    if (restricted) {
+      const rsave = h('button', { class: 'btn', onclick: async () => {
+        if (!e.community) return msg.replaceChildren(H.note('err', 'Please choose your community.'));
+        rsave.disabled = true;
+        const r = await H.sb.from('artisans').update({ photo_url: e.photo_url || null, gallery: e.gallery, community: e.community }).eq('id', a.id);
+        rsave.disabled = false;
+        if (r.error) return msg.replaceChildren(H.note('err', H.errText(r.error)));
+        msg.replaceChildren(H.note('ok', 'Saved.'));
+        await H.loadMe();
+        if (opts.onSaved) opts.onSaved(a.id);
+      } }, 'Save');
+      box.append(
+        h('h3', {}, 'My photos, videos and community'),
+        h('p', { class: 'mute' }, 'The Hun\u1ECDl\u00E1 team looks after your name, services, prices and free hours, so the whole brand looks the same to clients. You add your photos and videos and choose your community.'),
+        h('div', { class: 'commpick' }, h('h4', {}, 'Your community'), h('p', { class: 'mute' }, 'Pick the community you train people in. Your public classes and posts go there.'), commSel),
+        h('h4', {}, 'Photos'), h('p', { class: 'mute' }, 'Profile photo'), upload(true),
+        h('p', { class: 'mute' }, 'Pictures and videos of your work. Any phone video works, up to 50 MB each. mp4 or mov plays best. Tap a picture or video to see it big. Only post a client\u2019s before and after photos or videos with their agreement.'), upload(false, true), thumbs, msg,
+        h('div', { class: 'row', style: 'margin-top:14px' }, rsave));
+      drawThumbs();
+      return box;
+    }
 
     const svcBox = h('div', { class: 'svc' });
     function drawServices() {
