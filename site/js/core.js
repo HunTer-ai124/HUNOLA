@@ -45,7 +45,7 @@
     return z || H.WAT;
   };
   H.setClientTz = (z) => { try { localStorage.setItem('hunola_tz', z); } catch (e) { /* ignore */ } };
-  H.viewTz = () => (H.role() === 'artisan' ? H.WAT : H.clientTz());
+  H.viewTz = () => (H.role() === 'artisan' || H.state.mine ? H.WAT : H.clientTz());   // trainers and stylists, and the owner, always see Lagos time
   // short label like GMT+1 for a time zone
   H.gmt = (z, when) => {
     try {
