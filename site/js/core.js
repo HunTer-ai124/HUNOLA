@@ -130,21 +130,28 @@
     handler.openIframe();
   };
   H.verifyPayment = async function (reference, done) {
-    try {
-      const { data } = await H.sb.auth.getSession();
-      const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/quick-task', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token, apikey: cfg.SUPABASE_ANON_KEY },
-        body: JSON.stringify({ reference }),
-      });
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok || !out.ok) throw new Error(out.error || 'We could not confirm the payment yet. If money left your account, it will show in My account shortly.');
-      H.toast('Payment received. Thank you.');
-      done && done(true);
-    } catch (e) {
-      H.toast(H.errText(e));
-      done && done(false);
+    H.toast('Confirming your payment, please wait...');
+    let lastErr = null;
+    // the server can be slow to wake up, so we try up to 5 times
+    for (let i = 0; i < 5; i++) {
+      try {
+        const { data } = await H.sb.auth.getSession();
+        const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/quick-task', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token, apikey: cfg.SUPABASE_ANON_KEY },
+          body: JSON.stringify({ reference }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || !out.ok) throw new Error(out.error || 'We could not confirm the payment yet.');
+        H.toast('Payment received. Thank you.');
+        return done && done(true);
+      } catch (e) {
+        lastErr = e;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
     }
+    H.toast('We could not confirm your payment yet. If money left your account, please wait a few minutes and refresh My account, or message Hunola.');
+    done && done(false);
   };
 
   /* ---- photo upload, shrinks big phone pictures first ---- */

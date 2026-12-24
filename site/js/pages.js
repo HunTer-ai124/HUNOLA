@@ -251,7 +251,7 @@
     const v = view(), st = H.state;
     if (!COMMUNITIES.includes(name)) return v.append(H.note('err', 'We could not find that community.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Back to Group Training'));
     v.append(h('a', { href: '#/fitness/group', class: 'back' }, '\u2039 Group Training'),
-      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, name + ' Community'), h('p', { class: 'roomline' }, 'Posts, classes and people training together.')));
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, name + ' Community'), h('p', { class: 'roomline' }, 'Posts and people training together.')));
     // join and leave
     const top = h('div', { class: 'glass card comm' });
     const joinOut = h('div');
@@ -261,7 +261,7 @@
       if (st.user) { const m = await H.sb.from('community_members').select('member_id').eq('community', name).eq('member_id', st.user.id).maybeSingle(); joined = !!m.data; }
     } catch (e) { /* ignore */ }
     const drawTop = () => {
-      top.replaceChildren(h('p', {}, total + ' member' + (total === 1 ? '' : 's') + '. Joining is free.'));
+      top.replaceChildren(h('p', {}, total + ' member' + (total === 1 ? '' : 's') + '.'));
       const b = h('button', { class: 'btn' + (joined ? ' ghost' : ''), onclick: async () => {
         joinOut.replaceChildren();
         if (!st.user) return H.go('#/signup/Fitness');
