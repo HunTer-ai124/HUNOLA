@@ -591,8 +591,8 @@
       sec('What you can book', 'Online personal training by video call, group fitness classes, and other home services as they open. There are no physical goods to deliver.'),
       sec('How booking and payment work', '1. You send a booking request to a trainer.', '2. The trainer must accept it first. You are not charged before the trainer accepts.', '3. After the trainer accepts, you pay online from My account. Payments are made by card or bank transfer through Paystack. Hun\u1ECDl\u00E1 does not see or store your card details.', '4. Your session happens at the booked time. For online sessions, you join the session room on this site, which opens a video call.'),
       sec('Delivery', 'Online sessions are delivered by video call at the time you booked. Home services are delivered at the address you give when you book. You will see your booking and the session room under My account.'),
-      sec('Refunds and cancellations', 'If the trainer declines your request or does not accept it in time, you pay nothing.', 'If you tell your trainer before the session starts that you cannot make it, the session is moved to a new time.', 'If the trainer does not join the session, you are refunded.', 'If a class is cancelled by Hun\u1ECDl\u00E1 or the trainer, you are refunded.', 'If you book and pay and then miss a session without telling your trainer, there is no refund and the trainer is paid.', 'Refunds go back to the card or bank account you paid with, through Paystack. Your bank may need some days to show it.'),
-      sec('Contact and customer service', 'Questions, problems or refund requests, please email ' + email + '. Please include the name on your booking and the date of the session so we can help you quickly.'),
+      sec('Refunds and cancellations', 'If the trainer declines your request or does not accept it in time, you pay nothing.', 'After you pay, there are no refunds. Clients must be available at the times they book. A session that a client misses is still paid to the trainer.', 'If the trainer does not join the session, you are refunded.', 'If a class is cancelled by Hun\u1ECDl\u00E1 or the trainer, you are refunded.', 'Refunds, when they apply, go back to the card or bank account you paid with, through Paystack. Your bank may need some days to show it.'),
+      sec('Contact and customer service', 'Questions or problems, please email ' + email + '. Please include the name on your booking and the date of the session so we can help you quickly.'),
       sec('Your data', 'We only collect what we need to run your booking, such as your name, phone number, email and the health form you choose to fill in. Your trainer sees your health form only after you book with them. We do not sell your data.'));
   };
 
@@ -659,7 +659,7 @@
 
   /* ---------- live session room ---------- */
   // the notice every client sees about missed sessions
-  H.noShowNote = () => h('div', { class: 'note info' }, h('b', {}, 'Please read. '), 'If you cannot make a session, tell your trainer before the session starts so it can be moved. If you book and pay and then miss a session without telling your trainer, there is no refund and the trainer is paid.');
+  H.noShowNote = () => document.createDocumentFragment();   // the no show line was removed at the owner's request
   const clock = (ms) => {
     const t = Math.max(0, Math.floor(ms / 1000)), p = (n) => String(n).padStart(2, '0');
     return p(Math.floor(t / 3600)) + ':' + p(Math.floor((t % 3600) / 60)) + ':' + p(t % 60);
@@ -706,7 +706,7 @@
       if (code === 'done') {
         msg.append(H.note('ok', isTrainer ? 'Session done. Your earnings are now in your wallet.' : 'Session done. Your trainer has been paid into their wallet. Thank you for training with Hun\u1ECDl\u00E1.'));
       } else if (code === 'client_absent') {
-        msg.append(H.note(isTrainer ? 'ok' : 'err', isTrainer ? 'Your client did not join. The session is recorded as done and you are paid into your wallet.' : 'You did not join this session. As explained when you booked, there is no refund and your trainer has been paid.'));
+        msg.append(H.note(isTrainer ? 'ok' : 'err', isTrainer ? 'Your client did not join. The session is recorded as done and you are paid into your wallet.' : 'You did not join this session. There are no refunds for missed sessions, and your trainer has been paid.'));
       } else if (code === 'trainer_absent') {
         msg.append(H.note('err', isTrainer ? 'You did not join this session. Please contact the Hun\u1ECDl\u00E1 team.' : 'Your trainer did not join. The Hun\u1ECDl\u00E1 team has been told and will contact you. You will not lose your money.'));
       }

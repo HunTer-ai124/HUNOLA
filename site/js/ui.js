@@ -210,10 +210,63 @@
       null);
     if (role === 'guest') nav.append(h('a', { href: '#/login' }, 'Log in'), h('a', { class: 'btn small', href: '#/signup' }, 'Create account'));
     else {
+      if (H.state.mine) nav.append(H.bell());
       nav.append(h('a', { href: '#/me' }, 'My account'));
       if (role === 'admin') nav.append(h('a', { href: '#/admin' }, 'Admin'));
       nav.append(h('a', { href: '#/', onclick: async (e) => { e.preventDefault(); await H.sb.auth.signOut(); await H.loadMe(); H.drawNav(); H.go('#/'); } }, 'Log out'));
     }
+  };
+
+  /* ---------- notification bell for trainers and stylists ---------- */
+  // It lists new requests, payments, and sessions that start in the next 30 minutes. It refreshes every minute while the site is open.
+  H.bell = function () {
+    if (H.bellTimer) clearInterval(H.bellTimer);
+    const count = h('span', { class: 'bellcount', style: 'display:none' });
+    const panel = h('div', { class: 'bellpanel glass', style: 'display:none' });
+    const btn = h('button', { class: 'bellbtn', type: 'button', title: 'Notifications', 'aria-label': 'Notifications' }, '\uD83D\uDD14', count);
+    const box = h('span', { class: 'bellbox' }, btn, panel);
+    let items = [];
+    const seenKey = 'hn_seen_' + (H.state.user ? H.state.user.id : '');
+    const getSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch (e) { return []; } };
+    const setSeen = (a) => { try { localStorage.setItem(seenKey, JSON.stringify(a.slice(-200))); } catch (e) { /* storage blocked, ignore */ } };
+    const draw = () => {
+      const seen = getSeen();
+      const fresh = items.filter((x) => !seen.includes(x.id)).length;
+      count.textContent = String(fresh); count.style.display = fresh ? '' : 'none';
+      panel.replaceChildren(h('b', {}, 'Notifications'));
+      if (!items.length) panel.append(h('p', { class: 'mute' }, 'Nothing new yet. You will see new requests, payments and sessions about to start here.'));
+      items.forEach((x) => panel.append(h('div', { class: 'bellitem' + (seen.includes(x.id) ? '' : ' fresh') }, h('div', {}, x.text), h('small', { class: 'mute' }, x.when))));
+    };
+    const load = async () => {
+      const a = H.state.mine; if (!a || !H.sb) return;
+      try {
+        const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).in('status', ['requested', 'paid', 'done_pending']);
+        const now = Date.now(), recent = now - 3 * 86400000, out = [], groups = {};
+        (r.data || []).forEach((b) => {
+          const key = b.group_id + b.status;
+          (groups[key] = groups[key] || []).push(b);
+          const mins = Math.round((new Date(b.slot_start).getTime() - now) / 60000);
+          if (b.status === 'paid' && mins <= 30 && mins >= -5) out.push({ id: 's' + b.id, at: now, text: 'Your session with ' + b.customer_name + ' ' + (mins > 0 ? 'starts in ' + mins + ' minutes.' : 'is starting now.'), when: H.fmtSlot(b.slot_start) });
+        });
+        Object.values(groups).forEach((g) => {
+          const b = g[0], n = g.length, word = n > 1 ? n + ' sessions' : 'a session';
+          if (b.status === 'requested' && new Date(b.created_at).getTime() > recent) out.push({ id: 'r' + b.group_id, at: new Date(b.created_at).getTime(), text: 'New request from ' + b.customer_name + ' for ' + word + '. Open My account to accept or decline.', when: H.fmtDate(b.created_at) });
+          if (b.status !== 'requested' && b.paid_at && new Date(b.paid_at).getTime() > recent) out.push({ id: 'p' + b.group_id, at: new Date(b.paid_at).getTime(), text: b.customer_name + ' paid for ' + word + '. Get ready to train.', when: H.fmtDate(b.paid_at) });
+        });
+        items = out.sort((x, y) => y.at - x.at).slice(0, 30);
+        draw();
+      } catch (e) { /* the bell stays quiet if the check fails */ }
+    };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = panel.style.display === 'none';
+      panel.style.display = open ? '' : 'none';
+      if (open) { setSeen(Array.from(new Set(getSeen().concat(items.map((x) => x.id))))); setTimeout(draw, 1500); }
+    });
+    document.addEventListener('click', (e) => { if (!box.contains(e.target)) panel.style.display = 'none'; });
+    draw(); load();
+    H.bellTimer = setInterval(load, 60000);
+    return box;
   };
 
   /* ---------- small widgets ---------- */
@@ -534,6 +587,9 @@
       });
       if (r.error) { btn.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
       const row = Array.isArray(r.data) ? r.data[0] : r.data;
+      // clients abroad pay the dollar price, so the server sets the right price on this request
+      const mp = await H.sb.rpc('set_market_price', { p_group: row.group_id });
+      if (mp.error) H.toast('Your request was sent, but the price could not be set. ' + H.errText(mp.error));
       // save the programme type chosen for each day
       if (a.door === 'Fitness') {
         const pr = await H.sb.rpc('set_booking_programmes', { p_group: row.group_id, p_slots: slots.map((x) => x.toISOString()), p_progs: pickers.map((p) => p.prog) });
