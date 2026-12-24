@@ -310,3 +310,12 @@ img,video,iframe,table{max-width:100%}
 .post .gal{margin-top:4px}
 .post .pbody{white-space:pre-wrap;margin:0}
 .postbox textarea{width:100%}
+
+/* health form, yellow writing and no white boxes, the Yes and No stay white */
+.hf h2,.hf>p{color:#ffd23f}
+.hf .field label{color:#ffd23f;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.hf>label{color:#ffd23f;text-shadow:0 1px 3px rgba(0,0,0,.7);font-weight:600;display:block}
+.hf textarea,.hf input:not([type=radio]):not([type=checkbox]){background:transparent;color:#ffd23f;border:1px solid #ffd23f;font-weight:700}
+.hf textarea::placeholder,.hf input::placeholder{color:#e6c24d;opacity:.8}
+.hf .card{background:transparent;box-shadow:none}
+.hf .card p,.hf .card label{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
