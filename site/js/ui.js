@@ -35,6 +35,9 @@
     if (!c || c.price === null || c.price === undefined) return c ? c.price : null;
     return c.kind === 'online' && H.isDiaspora() ? Math.round(H.usdPrice() * H.usdRate()) : c.price;
   };
+  // group class seats. Clients abroad pay the dollar class price (default 4 dollars), everyone else pays the class price in naira.
+  H.classUsd = () => parseFloat(H.state.settings.diaspora_class_usd) || 4;
+  H.classPrice = (naira) => (H.isDiaspora() ? Math.round(H.classUsd() * H.usdRate()) : naira);
   const moneyNaira = H.money;
   // each country's own money, with a rough rate per 1 US dollar. These are estimates only, Paystack takes the real amount.
   const CUR = { 'United States': ['$', 1], 'Canada': ['CA$', 1.38], 'United Kingdom': ['\u00A3', 0.79], 'Ireland': ['\u20AC', 0.92], 'Germany': ['\u20AC', 0.92], 'France': ['\u20AC', 0.92], 'Italy': ['\u20AC', 0.92], 'Spain': ['\u20AC', 0.92], 'Netherlands': ['\u20AC', 0.92], 'Portugal': ['\u20AC', 0.92], 'Belgium': ['\u20AC', 0.92], 'Austria': ['\u20AC', 0.92], 'Finland': ['\u20AC', 0.92], 'Greece': ['\u20AC', 0.92],
@@ -240,6 +243,27 @@
         const days = g.map((x) => H.fmtSlot(x.slot_start)).join('  and  ');
         if (b.status === 'requested' && new Date(b.created_at).getTime() > recent) out.push({ id: 'r' + b.group_id, at: new Date(b.created_at).getTime(), title: 'New booking request', text: b.customer_name + ' would like to book ' + word + '. Open My account to accept or decline.', when: days });
         if (b.status !== 'requested' && b.paid_at && new Date(b.paid_at).getTime() > recent) out.push({ id: 'p' + b.group_id, at: new Date(b.paid_at).getTime(), title: 'Payment received', text: b.customer_name + ' paid for ' + word + '. Get ready to train.', when: days });
+      });
+      // group classes. Someone joined, and the class starts soon
+      const cl = await H.sb.from('classes').select('id,title,start_at').eq('artisan_id', a.id).eq('status', 'scheduled');
+      const classes = cl.data || [];
+      if (classes.length) {
+        const cb = await H.sb.from('class_bookings').select('*').in('class_id', classes.map((c) => c.id)).eq('status', 'paid');
+        const byId = {}; classes.forEach((c) => { byId[c.id] = c; });
+        const joined = {};
+        (cb.data || []).forEach((x) => {
+          joined[x.class_id] = (joined[x.class_id] || 0) + 1;
+          if (x.paid_at && new Date(x.paid_at).getTime() > recent) out.push({ id: 'j' + x.id, at: new Date(x.paid_at).getTime(), title: 'Someone joined your class', text: (x.customer_name || 'A client') + ' joined ' + byId[x.class_id].title + '.', when: H.fmtSlot(byId[x.class_id].start_at) });
+        });
+        classes.forEach((c) => {
+          const mins = Math.round((new Date(c.start_at).getTime() - now) / 60000);
+          if (mins <= 30 && mins >= -5 && joined[c.id]) out.push({ id: 'c' + c.id, at: now, title: 'Class starting soon', text: c.title + ' ' + (mins > 0 ? 'starts in ' + mins + ' minutes' : 'is starting now') + ', with ' + joined[c.id] + ' ' + (joined[c.id] > 1 ? 'people' : 'person') + ' joined.', when: H.fmtSlot(c.start_at) });
+        });
+      }
+      // people who joined this trainer's group classes
+      const cj = await H.sb.from('class_bookings').select('id,customer_name,paid_at,status,classes!inner(title,start_at,artisan_id)').eq('classes.artisan_id', a.id).eq('status', 'paid');
+      (cj.data || []).forEach((x) => {
+        if (x.paid_at && new Date(x.paid_at).getTime() > recent) out.push({ id: 'c' + x.id, at: new Date(x.paid_at).getTime(), title: 'Someone joined your class', text: (x.customer_name || 'A client') + ' joined ' + x.classes.title + '.', when: H.fmtSlot(x.classes.start_at) });
       });
       H.bellItems = out.sort((x, y) => y.at - x.at).slice(0, 30);
     } catch (e) { /* the bell stays quiet if the check fails */ }
