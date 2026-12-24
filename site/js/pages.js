@@ -581,6 +581,22 @@
     ['q6', 'Are you pregnant, or did you give birth in the last 6 months?'],
     ['q7', 'Is there any other reason you should not exercise?'],
   ];
+  // the Notifications page, opened from the bell. Big clear cards so every message is easy to read.
+  P.notifications = async () => {
+    const v = H.$('#view');
+    if (!H.state.mine) { v.append(h('div', { class: 'glass card' }, h('p', {}, 'Notifications are for trainers and stylists.'))); return; }
+    v.append(h('a', { href: '#/me', class: 'back' }, '\u2039 My account'), h('h2', {}, 'Notifications'));
+    const box = h('div', {}); v.append(box);
+    const items = await H.bellLoad();
+    const seen = H.bellSeen();
+    if (!items.length) box.append(h('div', { class: 'glass card' }, h('p', {}, 'Nothing new yet. You will see new booking requests, payments and sessions about to start here.')));
+    items.forEach((x) => box.append(h('div', { class: 'glass card notifcard' + (seen.includes(x.id) ? '' : ' fresh') },
+      h('h3', {}, x.title), h('p', { class: 'notiftext' }, x.text), h('p', { class: 'mute' }, x.when),
+      h('a', { class: 'btn small', href: '#/me' }, 'Open My account'))));
+    H.bellMarkSeen(items.map((x) => x.id));
+    if (H.bellDraw) H.bellDraw();
+  };
+
   // refund, delivery and contact page, shown in the footer (card rules ask for this)
   P.policy = () => {
     const v = view();

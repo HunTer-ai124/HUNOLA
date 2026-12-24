@@ -30,6 +30,7 @@
         case 'me': return await P.me();
         case 'community': return await P.community(decodeURIComponent(parts[1] || ''));
         case 'health': return await P.health();
+        case 'notifications': return await P.notifications();
         case 'policy': case 'contact': return P.policy();
         case 'class': return await P.class(parts[1] || '');
         case 'room': return await P.room(parts[1] || '');

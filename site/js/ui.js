@@ -218,55 +218,46 @@
   };
 
   /* ---------- notification bell for trainers and stylists ---------- */
+  // The bell shows a number. Pressing it opens the Notifications page, where every message is easy to read.
   // It lists new requests, payments, and sessions that start in the next 30 minutes. It refreshes every minute while the site is open.
+  const seenKey = () => 'hn_seen_' + (H.state.user ? H.state.user.id : '');
+  H.bellSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } };
+  H.bellMarkSeen = (ids) => { try { localStorage.setItem(seenKey(), JSON.stringify(Array.from(new Set(H.bellSeen().concat(ids))).slice(-200))); } catch (e) { /* storage blocked, ignore */ } };
+  H.bellItems = [];
+  H.bellLoad = async function () {
+    const a = H.state.mine; if (!a || !H.sb) return H.bellItems;
+    try {
+      const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).in('status', ['requested', 'paid', 'done_pending']);
+      const now = Date.now(), recent = now - 3 * 86400000, out = [], groups = {};
+      (r.data || []).forEach((b) => {
+        const key = b.group_id + b.status;
+        (groups[key] = groups[key] || []).push(b);
+        const mins = Math.round((new Date(b.slot_start).getTime() - now) / 60000);
+        if (b.status === 'paid' && mins <= 30 && mins >= -5) out.push({ id: 's' + b.id, at: now, title: 'Session starting soon', text: 'Your session with ' + b.customer_name + ' ' + (mins > 0 ? 'starts in ' + mins + ' minutes.' : 'is starting now.'), when: H.fmtSlot(b.slot_start) });
+      });
+      Object.values(groups).forEach((g) => {
+        const b = g[0], n = g.length, word = n > 1 ? n + ' sessions' : 'a session';
+        const days = g.map((x) => H.fmtSlot(x.slot_start)).join('  and  ');
+        if (b.status === 'requested' && new Date(b.created_at).getTime() > recent) out.push({ id: 'r' + b.group_id, at: new Date(b.created_at).getTime(), title: 'New booking request', text: b.customer_name + ' would like to book ' + word + '. Open My account to accept or decline.', when: days });
+        if (b.status !== 'requested' && b.paid_at && new Date(b.paid_at).getTime() > recent) out.push({ id: 'p' + b.group_id, at: new Date(b.paid_at).getTime(), title: 'Payment received', text: b.customer_name + ' paid for ' + word + '. Get ready to train.', when: days });
+      });
+      H.bellItems = out.sort((x, y) => y.at - x.at).slice(0, 30);
+    } catch (e) { /* the bell stays quiet if the check fails */ }
+    return H.bellItems;
+  };
   H.bell = function () {
     if (H.bellTimer) clearInterval(H.bellTimer);
     const count = h('span', { class: 'bellcount', style: 'display:none' });
-    const panel = h('div', { class: 'bellpanel glass', style: 'display:none' });
-    const btn = h('button', { class: 'bellbtn', type: 'button', title: 'Notifications', 'aria-label': 'Notifications' }, '\uD83D\uDD14', count);
-    const box = h('span', { class: 'bellbox' }, btn, panel);
-    let items = [];
-    const seenKey = 'hn_seen_' + (H.state.user ? H.state.user.id : '');
-    const getSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch (e) { return []; } };
-    const setSeen = (a) => { try { localStorage.setItem(seenKey, JSON.stringify(a.slice(-200))); } catch (e) { /* storage blocked, ignore */ } };
+    const btn = h('a', { class: 'bellbtn', href: '#/notifications', title: 'Notifications', 'aria-label': 'Notifications' }, '\uD83D\uDD14', count);
     const draw = () => {
-      const seen = getSeen();
-      const fresh = items.filter((x) => !seen.includes(x.id)).length;
+      const seen = H.bellSeen();
+      const fresh = H.bellItems.filter((x) => !seen.includes(x.id)).length;
       count.textContent = String(fresh); count.style.display = fresh ? '' : 'none';
-      panel.replaceChildren(h('b', {}, 'Notifications'));
-      if (!items.length) panel.append(h('p', { class: 'mute' }, 'Nothing new yet. You will see new requests, payments and sessions about to start here.'));
-      items.forEach((x) => panel.append(h('div', { class: 'bellitem' + (seen.includes(x.id) ? '' : ' fresh') }, h('div', {}, x.text), h('small', { class: 'mute' }, x.when))));
     };
-    const load = async () => {
-      const a = H.state.mine; if (!a || !H.sb) return;
-      try {
-        const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).in('status', ['requested', 'paid', 'done_pending']);
-        const now = Date.now(), recent = now - 3 * 86400000, out = [], groups = {};
-        (r.data || []).forEach((b) => {
-          const key = b.group_id + b.status;
-          (groups[key] = groups[key] || []).push(b);
-          const mins = Math.round((new Date(b.slot_start).getTime() - now) / 60000);
-          if (b.status === 'paid' && mins <= 30 && mins >= -5) out.push({ id: 's' + b.id, at: now, text: 'Your session with ' + b.customer_name + ' ' + (mins > 0 ? 'starts in ' + mins + ' minutes.' : 'is starting now.'), when: H.fmtSlot(b.slot_start) });
-        });
-        Object.values(groups).forEach((g) => {
-          const b = g[0], n = g.length, word = n > 1 ? n + ' sessions' : 'a session';
-          if (b.status === 'requested' && new Date(b.created_at).getTime() > recent) out.push({ id: 'r' + b.group_id, at: new Date(b.created_at).getTime(), text: 'New request from ' + b.customer_name + ' for ' + word + '. Open My account to accept or decline.', when: H.fmtDate(b.created_at) });
-          if (b.status !== 'requested' && b.paid_at && new Date(b.paid_at).getTime() > recent) out.push({ id: 'p' + b.group_id, at: new Date(b.paid_at).getTime(), text: b.customer_name + ' paid for ' + word + '. Get ready to train.', when: H.fmtDate(b.paid_at) });
-        });
-        items = out.sort((x, y) => y.at - x.at).slice(0, 30);
-        draw();
-      } catch (e) { /* the bell stays quiet if the check fails */ }
-    };
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = panel.style.display === 'none';
-      panel.style.display = open ? '' : 'none';
-      if (open) { setSeen(Array.from(new Set(getSeen().concat(items.map((x) => x.id))))); setTimeout(draw, 1500); }
-    });
-    document.addEventListener('click', (e) => { if (!box.contains(e.target)) panel.style.display = 'none'; });
-    draw(); load();
-    H.bellTimer = setInterval(load, 60000);
-    return box;
+    H.bellDraw = draw;
+    H.bellLoad().then(draw);
+    H.bellTimer = setInterval(() => H.bellLoad().then(draw), 60000);
+    return h('span', { class: 'bellbox' }, btn);
   };
 
   /* ---------- small widgets ---------- */
