@@ -302,7 +302,7 @@
     // classes of the trainers in this community
     const pros = await H.sb.from('artisans').select('id').eq('status', 'approved').eq('community', name);
     const ids = (pros.data || []).map((x) => x.id);
-    v.append(h('h3', {}, 'Classes in this community'), await classesWall(null, ids));
+    // the classes are listed once, on the Group Training page, so they are not repeated inside a community
     v.append(h('h3', {}, 'Posts'), feed);
     async function drawFeed() {
       feed.replaceChildren();
