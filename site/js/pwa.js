@@ -53,13 +53,41 @@
       const h = H.h; const out = h('div');
       const card = h('div', { class: 'glass card' }, h('h3', {}, 'Phone alerts'));
       if (!supported()) { card.append(h('p', { class: 'mute' }, /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'On iPhone, first tap Share, then Add to Home Screen, and open Hun\u1ECDl\u00E1 from the new icon. Then come back here.' : 'This phone or browser cannot show alerts. Try Chrome.')); return card; }
-      const btn = h('button', { class: 'btn', onclick: async () => {
-        btn.disabled = true;
-        try { await turnOn(); out.replaceChildren(H.note('ok', 'Alerts are on. You will be told about every new booking, even when the app is closed.')); ding(); btn.textContent = 'Alerts are on'; }
-        catch (e) { btn.disabled = false; out.replaceChildren(H.note('err', H.errText ? H.errText(e) : String(e.message || e))); }
-      } }, Notification.permission === 'granted' ? 'Turn on alerts again' : 'Turn on job alerts');
-      const test = h('button', { class: 'btn ghost', onclick: async () => { const r = await H.callFn({ kind: 'push_test' }); out.replaceChildren(r && r.ok ? H.note('ok', 'Test sent. It should pop up in a few seconds.') : H.note('err', (r && r.error) || 'The test did not go. Turn alerts on first.')); } }, 'Send me a test alert');
-      card.append(h('p', { class: 'mute' }, 'Get a pop up and a sound on this phone when a client sends you a booking, even when the app is closed.'), h('div', { class: 'row' }, btn, test), out);
+      const say = (kind, t) => out.replaceChildren(H.note(kind, t));
+      const row = h('div', { class: 'row' });
+      const mine = async () => { const reg = await navigator.serviceWorker.ready; return { reg, sub: await reg.pushManager.getSubscription() }; };
+      // the test goes through the server, the same road a real booking alert takes
+      async function serverTest() {
+        try {
+          const sess = await H.sb.auth.getSession();
+          const res = await fetch(new URL(H.cfg.SUPABASE_URL).origin + '/functions/v1/quick-task', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.data.session.access_token, apikey: H.cfg.SUPABASE_ANON_KEY }, body: JSON.stringify({ kind: 'push_test' }) });
+          const txt = await res.text(); let j = {}; try { j = JSON.parse(txt); } catch (e) { /* not json */ }
+          if (j.ok) return say('ok', 'Sent from the server. A notification should pop up in a few seconds.');
+          say('err', 'The server said ' + res.status + '. ' + (j.error || txt.slice(0, 160) || 'No answer. The function may not be deployed.'));
+        } catch (e) { say('err', 'Could not reach the server. ' + (e.message || e)); }
+      }
+      async function draw() {
+        row.replaceChildren();
+        let on = false; try { on = !!(await mine()).sub && Notification.permission === 'granted'; } catch (e) { /* ignore */ }
+        if (on) {
+          row.append(
+            h('button', { class: 'btn ghost', onclick: async () => { try { const { sub } = await mine(); if (sub) { await H.sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); } say('ok', 'Alerts are off.'); } catch (e) { say('err', String(e.message || e)); } draw(); } }, 'Turn off alerts'),
+            h('button', { class: 'btn', onclick: async () => {
+              // a plain notification made by the phone itself, then one sent from the server
+              try { const { reg } = await mine(); await reg.showNotification('New booking request', { body: 'Ada wants Personal Training, Monday 5.00pm. Tap to accept or decline.', icon: '/images/icon-192.png', vibrate: [200, 100, 200], data: { url: '/#/me' } }); ding(); } catch (e) { say('err', 'This phone would not show it. ' + (e.message || e)); return; }
+              await serverTest();
+            } }, 'Send me a test alert'));
+        } else {
+          row.append(h('button', { class: 'btn', onclick: async (ev) => {
+            ev.target.disabled = true;
+            try { await turnOn(); say('ok', 'Alerts are on. You will be told about every new booking, even when the app is closed.'); ding(); }
+            catch (e) { say('err', (H.errText ? H.errText(e) : String(e.message || e))); }
+            draw();
+          } }, 'Turn on job alerts'));
+        }
+      }
+      card.append(h('p', { class: 'mute' }, 'Get a pop up and a sound on this phone when a client sends you a booking, even when the app is closed.'), row, out);
+      draw();
       return card;
     };
   });
