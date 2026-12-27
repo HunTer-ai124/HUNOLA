@@ -1,0 +1,7 @@
+// Copy this file to config.js and fill it in. Never share your keys in chat.
+window.HUNOLA = {
+  SUPABASE_URL: 'PASTE_YOUR_SUPABASE_URL',
+  SUPABASE_ANON_KEY: 'PASTE_YOUR_SUPABASE_ANON_KEY',
+  PAYSTACK_PUBLIC_KEY: 'PASTE_YOUR_PAYSTACK_PUBLIC_KEY',
+  VAPID_PUBLIC_KEY: 'PASTE_THE_PUBLIC_ALERT_KEY'
+};
