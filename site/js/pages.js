@@ -208,8 +208,9 @@
     v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Fitness'), h('p', { class: 'roomline' }, 'Choose how you want to train.')),
       h('div', { class: 'signs' },
-        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Open Group Training')),
-        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING'), h('p', {}, 'Private sessions with a certified trainer, an optional meal plan and private programmes.'), h('a', { class: 'btn', href: '#/fitness/personal' }, 'Open Personal Training'))));
+        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING (ONLINE)'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Open Group Training')),
+        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING (ONLINE)'), h('p', {}, 'Private online sessions with a certified trainer, and an optional meal plan.'), h('a', { class: 'btn', href: '#/fitness/personal' }, 'Open Personal Training'))),
+      h('div', { class: 'signs', style: 'margin-top:16px' }, h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'At your door'), h('h2', {}, 'HOME SERVICE PERSONAL TRAINING'), h('p', {}, 'A certified trainer comes to your home.'), h('span', { class: 'btn ghost', style: 'cursor:default' }, 'Coming soon'))));
   };
 
   async function fitnessGroup(v) {
@@ -343,7 +344,7 @@
       if (!(await H.healthReady(bookOut))) return;   // sends a new client to the health form first
       H.go('#/fitness/trainers');
     } }, 'Book a trainer');
-    v.append(pt, hm, ml, pg, h('h3', {}, 'Ready to train?'),
+    v.append(pt, hm, ml, h('h3', {}, 'Ready to train?'),
       h('p', { class: 'mute', style: 'color:#fff' }, 'Fill in your quick health form once, then press Book a trainer. You pick your trainer and your days. The trainer must accept before you pay.'),
       h('div', { class: 'row' }, bookBtn), bookOut);
   }
@@ -351,7 +352,7 @@
   // the list of trainers, opened from the Book a trainer button
   async function fitnessTrainers(v) {
     v.append(h('a', { href: '#/fitness/personal', class: 'back' }, '\u2039 Personal Training'),
-      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Choose your trainer'), h('p', { class: 'roomline' }, 'Open a trainer, pick your days and your programme, and send your request. The trainer must accept before you pay.')));
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Choose your trainer'), h('p', { class: 'roomline' }, 'Open a trainer, pick your days, and send your request. The trainer must accept before you pay.')));
     const frames = h('div', { class: 'frames' });
     v.append(frames);
     let list = [];

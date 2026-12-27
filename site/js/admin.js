@@ -65,7 +65,7 @@
       h('p', { class: 'mute' }, 'Type the email the trainer used to sign up and tap Find. Then they can log in and see their clients, bookings and wallet.'),
       email, find, found,
       h('label', { class: 'tickrow' }, mine, h('span', {}, 'This page is my own, so I can edit it from My account (one only)'))));
-    w.append(await H.editor({ display_name: '', door: 'Stylist', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : ownerId), onSaved: () => { tab = 'providers'; redraw(); } }));
+    w.append(await H.editor({ display_name: '', door: 'Fitness', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : ownerId), onSaved: () => { tab = 'providers'; redraw(); } }));
     return w;
   };
 
@@ -122,7 +122,13 @@
     if (r.error) throw r.error;
     if (!r.data.length) return h('p', { class: 'mute' }, 'Nobody has signed up yet.');
     return h('div', {}, h('p', { class: 'mute' }, r.data.length + ' people registered, newest first.'),
-      table(['Date', 'Name', 'Email', 'Phone', 'Type'], r.data.map((p) => [H.fmtDate(p.created_at), p.full_name || '', p.email || '', p.phone || '', p.role])));
+      table(['Date', 'Name', 'Email', 'Phone', 'Type', ''], r.data.map((p) => [H.fmtDate(p.created_at), p.full_name || '', p.email || '', p.phone || '', p.role,
+        h('button', { class: 'btn ghost small', title: 'Send the welcome email again', onclick: async (ev) => {
+          const b = ev.target; b.disabled = true;
+          const x = await H.callFn({ kind: 'welcome_resend', user_id: p.id });
+          b.disabled = false;
+          H.toast(x && x.ok ? 'Welcome email sent to ' + (p.email || 'them') : (x && x.error) || 'The email could not be sent.');
+        } }, 'Send welcome')])));
   };
 
 
@@ -154,6 +160,14 @@
   T.wallets = async function (redraw) {
     const [a, w] = await Promise.all([H.sb.from('artisans').select('id, display_name'), H.sb.from('wallet_entries').select('*').order('created_at', { ascending: false })]);
     const bal = {}; w.data.forEach((x) => (bal[x.artisan_id] = (bal[x.artisan_id] || 0) + x.amount));
+    const cm = await H.sb.from('bookings').select('platform_fee, status').in('status', ['paid', 'done_pending', 'done']);
+    let earned = 0, waiting = 0;
+    (cm.data || []).forEach((x) => { if (x.status === 'done') earned += x.platform_fee || 0; else waiting += x.platform_fee || 0; });
+    const commissionCard = h('div', { class: 'glass card' }, h('h3', {}, 'Hun\u1ECDl\u00E1 commission wallet'),
+      h('div', { class: 'line' }, h('span', {}, 'Commission earned, sessions done'), h('b', {}, H.moneyNaira(earned))),
+      h('div', { class: 'line' }, h('span', {}, 'Commission coming in, paid and waiting for the session'), h('b', {}, H.moneyNaira(waiting))),
+      h('div', { class: 'line' }, h('span', {}, 'Total commission'), h('b', {}, H.moneyNaira(earned + waiting))),
+      h('p', { class: 'mute' }, 'One to one sessions only. The service fee and the Paystack fee are paid by the client on top and are not part of this.'));
     const wrap = h('div'); let owed = 0;
     a.data.forEach((p) => {
       const b = bal[p.id] || 0; owed += b;
@@ -164,7 +178,7 @@
           const x = await H.sb.rpc('admin_payout', { p_artisan: p.id, p_amount: Math.round(+amt.value), p_note: 'Weekend payout' }); if (x.error) H.toast(H.errText(x.error)); else redraw();
         } }, 'Record payout')));
     });
-    return h('div', {}, h('p', { class: 'mute' }, 'Pay trainers and stylists every weekend. Send the money from your bank, then record it here so their wallet is correct.'), h('div', { class: 'glass card' }, h('b', {}, 'Total owed to providers '), H.money(owed)), wrap);
+    return h('div', {}, commissionCard, h('p', { class: 'mute' }, 'Pay trainers and stylists every weekend. Send the money from your bank, then record it here so their wallet is correct.'), h('div', { class: 'glass card' }, h('b', {}, 'Total owed to providers '), H.money(owed)), wrap);
   };
 
   T.payments = async function () {

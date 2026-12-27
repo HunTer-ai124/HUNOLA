@@ -39,6 +39,7 @@
   H.classUsd = () => parseFloat(H.state.settings.diaspora_class_usd) || 4;
   H.classPrice = (naira) => (H.isDiaspora() ? Math.round(H.classUsd() * H.usdRate()) : naira);
   const moneyNaira = H.money;
+  H.moneyNaira = moneyNaira;   // always naira, used by the admin pages
   // each country's own money, with a rough rate per 1 US dollar. These are estimates only, Paystack takes the real amount.
   const CUR = { 'United States': ['$', 1], 'Canada': ['CA$', 1.38], 'United Kingdom': ['\u00A3', 0.79], 'Ireland': ['\u20AC', 0.92], 'Germany': ['\u20AC', 0.92], 'France': ['\u20AC', 0.92], 'Italy': ['\u20AC', 0.92], 'Spain': ['\u20AC', 0.92], 'Netherlands': ['\u20AC', 0.92], 'Portugal': ['\u20AC', 0.92], 'Belgium': ['\u20AC', 0.92], 'Austria': ['\u20AC', 0.92], 'Finland': ['\u20AC', 0.92], 'Greece': ['\u20AC', 0.92],
     'Australia': ['A$', 1.5], 'New Zealand': ['NZ$', 1.65], 'Ghana': ['GH\u20B5', 15], 'Kenya': ['KSh ', 129], 'South Africa': ['R', 18.5], 'Uganda': ['USh ', 3700], 'Tanzania': ['TSh ', 2600], 'Rwanda': ['RF ', 1400], 'Egypt': ['E\u00A3', 48], 'Morocco': ['MAD ', 10], 'Senegal': ['CFA ', 600], 'Ivory Coast': ['CFA ', 600], 'Togo': ['CFA ', 600], 'Mali': ['CFA ', 600], 'Burkina Faso': ['CFA ', 600],
@@ -76,7 +77,6 @@
   };
   // everything the client pays, price plus our service fee plus the payment processing fee
   H.payTotal = function (total) {
-    if (H.isDiaspora()) return total;      // clients abroad pay the dollar price, fees are already inside it
     const base = total + H.serviceFee(total);
     const all = base + H.payFee(base);
     return Math.ceil(all / 50) * 50;      // round up to the next 50 naira, so the client sees one clean price
@@ -525,7 +525,7 @@
       }
       dSel.addEventListener('change', draw);
       tSel.addEventListener('change', () => { chosen = tSel.value ? new Date(tSel.value) : null; });
-      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), H.field('Time', tSel), a.door === 'Fitness' ? H.field('Programme types', progSel, 'The part of the body your trainer will train on this day.') : null), dSel, titleEl, draw, get slot() { return chosen; }, get prog() { return progSel.value; } };
+      return { el: h('div', { class: 'daypick' }, titleEl, H.field('Day', dSel), H.field('Time', tSel), ), dSel, titleEl, draw, get slot() { return chosen; }, get prog() { return progSel.value; } };
     }
 
     // online personal training is booked by days per week, at least 2
@@ -588,7 +588,6 @@
       if (!nameIn.value.trim() || !phoneIn.value.trim()) return out.append(H.note('err', 'Please add your name and phone number.'));
       if (t.needsHome && !pin) return out.append(H.note('err', 'Please tap the map to drop your location pin.'));
       if (t.needsHome && (!areaSel.value || !streetIn.value.trim())) return out.append(H.note('err', 'Please choose your area and type your street.'));
-      if (a.door === 'Fitness' && pickers.some((p) => !p.prog)) return out.append(H.note('err', t.days > 1 ? 'Please choose a programme type for each training day.' : 'Please choose your programme type.'));
       if (a.door === 'Fitness' && !(await H.healthReady(out))) return;
       btn.disabled = true;
       const r = await H.sb.rpc('create_booking_days', {
@@ -601,7 +600,7 @@
       const mp = await H.sb.rpc('set_market_price', { p_group: row.group_id });
       if (mp.error) H.toast('Your request was sent, but the price could not be set. ' + H.errText(mp.error));
       // save the programme type chosen for each day
-      if (a.door === 'Fitness') {
+      if (false) {
         const pr = await H.sb.rpc('set_booking_programmes', { p_group: row.group_id, p_slots: slots.map((x) => x.toISOString()), p_progs: pickers.map((p) => p.prog) });
         if (pr.error) H.toast('Your request was sent, but the programme types were not saved. ' + H.errText(pr.error));
       }
@@ -730,7 +729,7 @@
     H.pinMap(baseMapBox, (p) => { e.base_lat = p.lat; e.base_lng = p.lng; }, a.base_lat != null ? { lat: a.base_lat, lng: a.base_lng } : null);
     box.append(
       h('h3', {}, a.id ? 'Edit page' : 'Create your page'),
-      H.field('Which door', doorSel, 'Fitness for trainers, Stylist for barbers and stylists.'),
+      ...(opts.admin ? [H.field('Which door', doorSel, 'Fitness for trainers, Stylist for barbers and stylists. Only the Hun\u1ECDl\u00E1 team sees this.')] : []),
       H.field('Your name or business name', inp('display_name')),
       H.field('Short line about you', inp('tagline', 'Example, Certified personal trainer, 5 years')),
       H.field('About you', area('bio', 'Tell clients about your experience and training.', 6)),
