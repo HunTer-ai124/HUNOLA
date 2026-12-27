@@ -47,9 +47,25 @@
 
   T.new = async function (redraw) {
     const mine = h('input', { type: 'checkbox' });
+    const email = h('input', { type: 'email', placeholder: 'The email the trainer signed up with' });
+    const found = h('p', { class: 'mute' }, 'Leave this empty if the trainer has not signed up yet. You can link the account later.');
+    let ownerId = null;
+    const find = h('button', { class: 'btn ghost small', onclick: async () => {
+      ownerId = null;
+      const em = email.value.trim().toLowerCase();
+      if (!em) return found.replaceChildren('No email typed. The page will not be linked to an account.');
+      const r = await H.sb.from('profiles').select('id, full_name, email, role').ilike('email', em).limit(1);
+      if (r.error || !r.data || !r.data.length) return found.replaceChildren('No account found with that email. Check the spelling, or ask the trainer to sign up first.');
+      ownerId = r.data[0].id;
+      found.replaceChildren('Found ' + (r.data[0].full_name || em) + '. This page will be linked to that account.');
+    } }, 'Find the trainer account');
     const w = h('div');
-    w.append(h('div', { class: 'glass card' }, h('label', { class: 'tickrow' }, mine, h('span', {}, 'This page is my own, so I can edit it from My account (one only)'))));
-    w.append(await H.editor({ display_name: '', door: 'Stylist', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : null), onSaved: () => { tab = 'providers'; redraw(); } }));
+    w.append(h('div', { class: 'glass card' },
+      h('h3', {}, 'Who is this page for?'),
+      h('p', { class: 'mute' }, 'Type the email the trainer used to sign up and tap Find. Then they can log in and see their clients, bookings and wallet.'),
+      email, find, found,
+      h('label', { class: 'tickrow' }, mine, h('span', {}, 'This page is my own, so I can edit it from My account (one only)'))));
+    w.append(await H.editor({ display_name: '', door: 'Stylist', status: 'approved', services: [] }, { admin: true, ownerId: () => (mine.checked ? H.state.user.id : ownerId), onSaved: () => { tab = 'providers'; redraw(); } }));
     return w;
   };
 
@@ -180,13 +196,16 @@
     const comm = h('input', { type: 'number', min: '0', max: '60', value: H.state.settings.commission_pct }), tr = h('input', { type: 'number', min: '0', value: H.state.settings.transport_fee });
     const cls = h('input', { type: 'number', min: '0', value: H.state.settings.class_price || 1500 });
     const svc = h('input', { type: 'number', min: '0', max: '20', step: '0.1', value: H.state.settings.service_fee_pct === undefined ? 3.5 : H.state.settings.service_fee_pct });
+    const usd = h('input', { type: 'number', min: '0', step: '0.5', value: H.state.settings.diaspora_usd || 10 }), rate = h('input', { type: 'number', min: '1', value: H.state.settings.usd_rate || 1500 });
     const out = h('div'), mailOut = h('div');
     const soc = {};
     const socFields = H.SOCIALS.map(([k, name]) => { soc[k] = h('input', { value: H.state.settings['social_' + k] || '', placeholder: '@handle or full link' }); return H.field(name, soc[k]); });
     return h('div', { class: 'glass card' }, H.field('Hun\u1ECDl\u00E1 commission (percent of the service price)', comm, 'The transport fare always goes fully to the provider.'), H.field('Transport fare for a home visit (naira)', tr), H.field('Hun\u1ECDl\u00E1 service fee (percent added on top of the price)', svc, 'The client pays this extra. It is not part of the trainer or stylist earnings. 3.5 is the default.'), H.field('Group class price per person (naira)', cls, 'Used for every new public class. Classes already listed keep their old price.'),
+      H.field('Price per online hour for clients abroad (US dollars)', usd, 'Clients in Nigeria and countries on Nigerian time pay the naira price. Clients in other countries pay this, with no extra fees.'),
+      H.field('Naira charged for 1 US dollar', rate, 'Update this when the exchange rate moves. Clients abroad see dollars, and are charged this many naira per dollar.'),
       h('h4', {}, 'Hun\u1ECDl\u00E1 social media (shown on the home page and footer)'), ...socFields,
       h('button', { class: 'btn', onclick: async () => {
-        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, { key: 'service_fee_pct', value: String(+svc.value) }, { key: 'class_price', value: String(Math.round(+cls.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
+        const a = await H.sb.from('settings').upsert([{ key: 'commission_pct', value: String(+comm.value) }, { key: 'transport_fee', value: String(Math.round(+tr.value)) }, { key: 'service_fee_pct', value: String(+svc.value) }, { key: 'class_price', value: String(Math.round(+cls.value)) }, { key: 'diaspora_usd', value: String(+usd.value) }, { key: 'usd_rate', value: String(Math.round(+rate.value)) }, ...H.SOCIALS.map(([k]) => ({ key: 'social_' + k, value: H.socialUrl(k, soc[k].value) }))]);
         if (a.error) return out.replaceChildren(H.note('err', H.errText(a.error)));
         await H.loadBasics(); H.drawFooter(); out.replaceChildren(H.note('ok', 'Saved.'));
       } }, 'Save'), out,
