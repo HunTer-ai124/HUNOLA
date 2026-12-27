@@ -333,3 +333,14 @@ img,video,iframe,table{max-width:100%}
 .notifcard h3 { margin: 0 0 8px; font-size: 1.3rem; }
 .notiftext { font-size: 1.1rem; line-height: 1.5; }
 .bellbtn { text-decoration: none; }
+
+/* update 34, written words are only yellow and white */
+a{color:#ffd23f}
+a:hover{color:#fff}
+.sign h2{color:#ffd23f}
+.sign p{color:#fff}
+.btn.ghost{color:#ffd23f;border-color:#ffd23f}
+.wallet .bal,.stat .sv{color:#ffd23f}
+main h1,main h2,main h3,main h4,.frame h2,.frame h3,.frame h4,.clear h2,.clear h3,.clear h4,.glass h2,.glass h3,.glass h4{color:#ffd23f;-webkit-text-fill-color:#ffd23f}
+.glass p,.glass span,.glass li,.glass label,.glass b,.glass small,.glass td,.glass th,.glass .mute{color:#fff}
+.chip,.slot{color:#14213d}.chip.on,.slot.on{color:#fff}
