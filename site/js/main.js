@@ -13,6 +13,7 @@
     const hash = (location.hash || '#/').replace(/^#\/?/, '');
     const parts = hash.split('/');
     const P = H.pages;
+    if (parts[0] !== 'admin') H.track('page', '/' + parts.slice(0, 2).join('/'));
     try {
       // reset link opened, send the person to the new password box and keep them there
       if (recovery) { recovery = false; if (location.hash !== '#/reset') { location.hash = '#/reset'; return; } }

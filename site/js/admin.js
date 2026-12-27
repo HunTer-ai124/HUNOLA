@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['money', 'Commission and marketing'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -155,6 +155,40 @@
         for (const x of same) { const y = await H.sb.rpc('cancel_booking', { p_id: x.id }); if (y.error) { H.toast(H.errText(y.error)); return; } }
         redraw();
       } }, 'Cancel request') : '')])), seats);
+  };
+
+  T.money = async function (redraw) {
+    const [cm, sp, ev] = await Promise.all([
+      H.sb.from('bookings').select('platform_fee, status').in('status', ['paid', 'done_pending', 'done']),
+      H.sb.from('marketing_spend').select('*').order('created_at', { ascending: false }),
+      H.sb.from('events').select('id', { count: 'exact', head: true })]);
+    let earned = 0, waiting = 0;
+    (cm.data || []).forEach((x) => { if (x.status === 'done') earned += x.platform_fee || 0; else waiting += x.platform_fee || 0; });
+    const pct = +(H.state.settings.marketing_pct || 20);
+    const spent = (sp.data || []).reduce((t, x) => t + x.amount, 0);
+    const set = Math.round(earned * pct / 100);
+    const pctIn = h('input', { type: 'number', min: '0', max: '100', value: pct });
+    const amt = h('input', { type: 'number', min: '0', placeholder: 'amount in naira' }), note = h('input', { placeholder: 'What was it for? For example Instagram ads' });
+    const out = h('div');
+    return h('div', {},
+      h('div', { class: 'glass card' }, h('h3', {}, 'Hun\u1ECDl\u00E1 commission wallet'),
+        h('div', { class: 'line' }, h('span', {}, 'Commission earned, sessions done'), h('b', {}, H.moneyNaira(earned))),
+        h('div', { class: 'line' }, h('span', {}, 'Coming in, paid and waiting for the session'), h('b', {}, H.moneyNaira(waiting))),
+        h('div', { class: 'line' }, h('span', {}, 'Total commission'), h('b', {}, H.moneyNaira(earned + waiting)))),
+      h('div', { class: 'glass card' }, h('h3', {}, 'Marketing wallet'),
+        h('div', { class: 'line' }, h('span', {}, 'Set aside from commission earned (' + pct + ' percent)'), h('b', {}, H.moneyNaira(set))),
+        h('div', { class: 'line' }, h('span', {}, 'Spent on marketing'), h('b', {}, H.moneyNaira(spent))),
+        h('div', { class: 'line' }, h('span', {}, 'Marketing balance'), h('b', {}, H.moneyNaira(set - spent))),
+        H.field('Percent of commission set aside for marketing', pctIn),
+        h('button', { class: 'btn small', onclick: async () => { const r = await H.sb.from('settings').upsert([{ key: 'marketing_pct', value: String(+pctIn.value) }]); if (r.error) return H.toast(H.errText(r.error)); await H.loadBasics(); redraw(); } }, 'Save percent'),
+        h('h4', {}, 'Record marketing money spent'), H.field('Amount', amt), H.field('Note', note),
+        h('button', { class: 'btn', onclick: async () => {
+          if (!(+amt.value > 0)) return out.replaceChildren(H.note('err', 'Type the amount first.'));
+          const r = await H.sb.from('marketing_spend').insert({ amount: Math.round(+amt.value), note: note.value.trim() });
+          if (r.error) return out.replaceChildren(H.note('err', H.errText(r.error))); redraw();
+        } }, 'Record spend'), out,
+        (sp.data || []).length ? table(['When', 'Amount', 'Note'], sp.data.map((x) => [H.fmtDate(x.created_at), H.moneyNaira(x.amount), x.note])) : h('p', { class: 'mute' }, 'No marketing spend recorded yet.')),
+      h('div', { class: 'glass card' }, h('h3', {}, 'Raw data'), h('p', { class: 'mute' }, (ev.count || 0) + ' page visits saved so far. n8n reads the monthly summary from the database to build your monthly report.')));
   };
 
   T.wallets = async function (redraw) {

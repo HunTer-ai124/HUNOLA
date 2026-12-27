@@ -8,6 +8,15 @@
   H.needSetup = !cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes('PASTE') || !cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_ANON_KEY.includes('PASTE');
   H.sb = H.needSetup ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
+  // raw data. Saves each page opened so we can study visits every month. Never blocks the site.
+  H.track = function (name, detail) {
+    try {
+      if (!H.sb) return;
+      let sid = null; try { sid = localStorage.getItem('hun_sid'); if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('hun_sid', sid); } } catch (e) { sid = 'none'; }
+      H.sb.from('events').insert({ user_id: H.state && H.state.user ? H.state.user.id : null, session: sid, name: name, detail: String(detail || '').slice(0, 200) }).then(() => {}, () => {});
+    } catch (e) { /* ignore */ }
+  };
+
   H.state = { user: null, profile: null, settings: { commission_pct: '10', transport_fee: '10000' }, catalog: [], mine: null };
   H.WAT = 'Africa/Lagos';
   H.DOORS = ['Fitness', 'Stylist'];

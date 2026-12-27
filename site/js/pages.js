@@ -802,6 +802,7 @@
     v.append(h('h2', {}, 'My account'), h('p', { class: 'mute' }, (st.profile.full_name || st.user.email) + ' \u00B7 ' + st.profile.role));
     const role = H.role();
     if (role === 'member') v.append(H.noShowNote());
+    if (H.alertsCard) v.append(H.alertsCard());
     if (role === 'admin') {
       v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/admin' }, 'Open admin'), h('a', { class: 'btn ghost', href: '#/fitness/personal' }, 'Book a trainer'), h('a', { class: 'btn ghost', href: '#/door/Stylist/book' }, 'Book a stylist')));
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
