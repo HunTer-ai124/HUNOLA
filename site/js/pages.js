@@ -1020,7 +1020,7 @@
       earlier.forEach(drawOne);
     };
     await draw();
-    v.append(h('h3', {}, 'Edit my page'));
+    v.append(h('h3', {}, 'My profile'));
     v.append(await H.editor(art, { onSaved: () => { H.route(); } }));
   }
 })();

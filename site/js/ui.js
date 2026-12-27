@@ -673,7 +673,7 @@
 
     // Fitness trainers (not the admin) only add photos and videos and pick their community.
     // Everything else on a trainer page is set by the Hun\u1ECDl\u00E1 team so the whole brand looks the same.
-    const restricted = !!a.id && a.door === 'Fitness' && !opts.admin && H.role() !== 'admin';
+    const restricted = false;   // update 38, trainers edit their own profile again
     if (restricted) {
       const rsave = h('button', { class: 'btn', onclick: async () => {
         if (!e.community) return msg.replaceChildren(H.note('err', 'Please choose your community.'));
@@ -728,7 +728,7 @@
     const baseMapBox = h('div');
     H.pinMap(baseMapBox, (p) => { e.base_lat = p.lat; e.base_lng = p.lng; }, a.base_lat != null ? { lat: a.base_lat, lng: a.base_lng } : null);
     box.append(
-      h('h3', {}, a.id ? 'Edit page' : 'Create your page'),
+      h('h3', {}, a.id ? (opts.admin ? 'Edit page' : 'Edit my profile') : 'Create your page'),
       ...(opts.admin ? [H.field('Which door', doorSel, 'Fitness for trainers, Stylist for barbers and stylists. Only the Hun\u1ECDl\u00E1 team sees this.')] : []),
       H.field('Your name or business name', inp('display_name')),
       H.field('Short line about you', inp('tagline', 'Example, Certified personal trainer, 5 years')),
