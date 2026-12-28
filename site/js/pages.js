@@ -826,6 +826,7 @@
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
     await myTrainer(v);
+    if (role !== 'artisan') await bodyProgress(v);
     await memberBookings(v);
     await myClasses(v);
     const pw = h('div');
@@ -950,15 +951,104 @@
 
   /* ---------- provider home ---------- */
   // The trainer's own clients. Built from paid bookings, so only people who paid are listed.
+  // Body progress. Clients log their numbers and see a chart. The trainer sees it only if the client allows.
+  const NS = 'http://www.w3.org/2000/svg';
+  function weightChart(rows) {
+    const pts = rows.filter((r) => r.weight_kg !== null).map((r) => ({ t: new Date(r.logged_on).getTime(), y: +r.weight_kg }));
+    const W = 640, Hh = 190, L = 44, R = 18, T = 16, B = 30;
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Weight over time');
+    const mk = (tag, a, txt) => { const e = document.createElementNS(NS, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); if (txt !== undefined) e.textContent = txt; svg.append(e); return e; };
+    if (pts.length < 2) { mk('text', { x: W / 2, y: Hh / 2, fill: '#fff3c4', 'text-anchor': 'middle', 'font-size': 15 }, 'Add two or more weigh ins to see your chart.'); return svg; }
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
+    const lo = Math.min(...pts.map((p) => p.y)), hi = Math.max(...pts.map((p) => p.y));
+    const pad = Math.max(0.5, (hi - lo) * 0.2), y0 = lo - pad, y1 = hi + pad;
+    const X = (t) => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R), Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (Hh - T - B);
+    [y0 + pad, (y0 + y1) / 2, y1 - pad].forEach((v) => { mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'rgba(255,255,255,.18)' }); mk('text', { x: L - 6, y: Y(v) + 4, fill: '#fff', 'text-anchor': 'end', 'font-size': 12 }, v.toFixed(1)); });
+    mk('polyline', { points: pts.map((p) => X(p.t) + ',' + Y(p.y)).join(' '), fill: 'none', stroke: '#ffd23f', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+    pts.forEach((p) => mk('circle', { cx: X(p.t), cy: Y(p.y), r: 4, fill: '#ffd23f', stroke: '#0b1530', 'stroke-width': 2 }));
+    const last = pts[pts.length - 1];
+    mk('text', { x: Math.min(X(last.t), W - R - 4), y: Y(last.y) - 10, fill: '#fff', 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700 }, last.y + ' kg');
+    mk('text', { x: L, y: Hh - 8, fill: '#fff', 'font-size': 12 }, H.fmtDate(new Date(t0).toISOString()));
+    mk('text', { x: W - R, y: Hh - 8, fill: '#fff', 'text-anchor': 'end', 'font-size': 12 }, H.fmtDate(new Date(t1).toISOString()));
+    return svg;
+  }
+  const bmiOf = (w, hcm) => (w && hcm ? (w / Math.pow(hcm / 100, 2)).toFixed(1) : '');
+
+  async function bodyProgress(v) {
+    const box = h('div', { class: 'glass card' }), out = h('div');
+    v.append(box);
+    const draw = async () => {
+      const [lg, se] = await Promise.all([
+        H.sb.from('body_logs').select('*').eq('member_id', H.state.user.id).order('logged_on', { ascending: true }).order('created_at', { ascending: true }),
+        H.sb.from('body_settings').select('*').eq('member_id', H.state.user.id).maybeSingle()]);
+      box.replaceChildren(h('h3', {}, 'My body progress'));
+      if (lg.error) { box.append(H.note('err', H.errText(lg.error) + ' Run update42.sql in Supabase first.')); return; }
+      const rows = lg.data, last = rows[rows.length - 1], first = rows[0];
+      if (last) {
+        const bmi = bmiOf(+last.weight_kg, +last.height_cm);
+        const diff = first && last && first.weight_kg && last.weight_kg && rows.length > 1 ? (last.weight_kg - first.weight_kg).toFixed(1) : null;
+        box.append(h('div', { class: 'stats' },
+          h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, last.weight_kg ? last.weight_kg + ' kg' : '-'), h('div', { class: 'mute' }, 'Weight now')),
+          h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, diff === null ? '-' : (diff > 0 ? '+' : '') + diff + ' kg'), h('div', { class: 'mute' }, 'Change since the start')),
+          h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, bmi || '-'), h('div', { class: 'mute' }, 'BMI')),
+          h('div', { class: 'glass stat' }, h('div', { class: 'sv' }, last.waist_cm ? last.waist_cm + ' cm' : '-'), h('div', { class: 'mute' }, 'Waist'))));
+      }
+      box.append(weightChart(rows));
+      // add a new entry
+      const f = {};
+      const inp = (k, label, ph, type) => { f[k] = h('input', { type: type || 'number', step: '0.1', placeholder: ph || '' }); return H.field(label, f[k]); };
+      f.date = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10) });
+      f.notes = h('input', { placeholder: 'How do you feel? Anything to tell your trainer' });
+      const lastH = rows.slice().reverse().find((r) => r.height_cm);
+      const form = h('div', { class: 'two' }, H.field('Date', f.date), inp('weight_kg', 'Weight (kg)', 'for example 75'), inp('height_cm', 'Height (cm)', lastH ? String(lastH.height_cm) : 'for example 175'), inp('waist_cm', 'Waist (cm)'), inp('chest_cm', 'Chest (cm)'), inp('hips_cm', 'Hips (cm)'));
+      if (lastH) f.height_cm.value = lastH.height_cm;
+      const num = (k) => (f[k].value === '' ? null : +f[k].value);
+      box.append(h('h4', {}, 'Add today\u2019s numbers'), form, H.field('Notes', f.notes),
+        h('button', { class: 'btn', onclick: async () => {
+          if (num('weight_kg') === null && num('waist_cm') === null && num('chest_cm') === null && num('hips_cm') === null) return out.replaceChildren(H.note('err', 'Type at least one number.'));
+          const x = await H.sb.from('body_logs').insert({ member_id: H.state.user.id, logged_on: f.date.value, weight_kg: num('weight_kg'), height_cm: num('height_cm'), waist_cm: num('waist_cm'), chest_cm: num('chest_cm'), hips_cm: num('hips_cm'), notes: f.notes.value.trim() });
+          if (x.error) return out.replaceChildren(H.note('err', H.errText(x.error) + ' Check the numbers are real.'));
+          draw();
+        } }, 'Save my numbers'), out);
+      // allow the trainer to see it
+      const share = h('input', { type: 'checkbox', checked: !!(se.data && se.data.share_with_trainer) });
+      share.addEventListener('change', async () => { const x = await H.sb.from('body_settings').upsert({ member_id: H.state.user.id, share_with_trainer: share.checked, updated_at: new Date().toISOString() }); H.toast(x.error ? H.errText(x.error) : share.checked ? 'Your trainer can now see your progress.' : 'Your trainer can no longer see your progress.'); });
+      box.append(h('label', { class: 'tickrow', style: 'margin-top:12px' }, share, h('span', {}, 'I agree that my current trainer on Hun\u1ECDl\u00E1 can see these numbers. I can switch this off at any time.')),
+        h('p', { class: 'mute' }, 'Only you and, if you agree, your trainer can see this. Hun\u1ECDl\u00E1 does not share it with anyone else.'));
+      if (rows.length) {
+        const t = h('div', { class: 'tablewrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Date', 'Weight', 'Waist', 'Chest', 'Hips', 'BMI', ''].map((c) => h('th', {}, c)))),
+          h('tbody', {}, rows.slice().reverse().slice(0, 15).map((r) => h('tr', {}, h('td', {}, H.fmtDate(r.logged_on)), h('td', {}, r.weight_kg || ''), h('td', {}, r.waist_cm || ''), h('td', {}, r.chest_cm || ''), h('td', {}, r.hips_cm || ''), h('td', {}, bmiOf(+r.weight_kg, +r.height_cm)),
+            h('td', {}, h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Delete this entry?')) return; await H.sb.from('body_logs').delete().eq('id', r.id); draw(); } }, 'Delete')))))));
+        box.append(t);
+      }
+    };
+    await draw();
+  }
+
+  // The trainer opens one client's progress. The database only answers if the client agreed.
+  async function clientProgress(memberId, into) {
+    into.replaceChildren(h('span', { class: 'mute' }, 'Loading...'));
+    const r = await H.sb.from('body_logs').select('*').eq('member_id', memberId).order('logged_on', { ascending: true });
+    if (r.error) return into.replaceChildren(H.note('err', H.errText(r.error)));
+    if (!r.data.length) return into.replaceChildren(h('p', { class: 'mute' }, 'Nothing to show. Either this client has not shared their progress with you, or has not added any numbers yet.'));
+    const a = r.data[0], b = r.data[r.data.length - 1];
+    into.replaceChildren(weightChart(r.data), h('p', { class: 'mute' }, 'Started ' + (a.weight_kg || '-') + ' kg, now ' + (b.weight_kg || '-') + ' kg. Waist ' + (b.waist_cm || '-') + ' cm, chest ' + (b.chest_cm || '-') + ' cm, hips ' + (b.hips_cm || '-') + ' cm. Last entry ' + H.fmtDate(b.logged_on) + '.' + (b.notes ? ' Note, ' + b.notes : '')));
+  }
+
+
   async function myClients(v, a) {
     const r = await H.sb.from('bookings').select('member_id, customer_name, customer_phone, slot_start, status, artisan_amount').eq('artisan_id', a.id).in('status', ['paid', 'done_pending', 'done']).order('slot_start', { ascending: false });
     if (r.error || !r.data.length) return;
     const now = Date.now(), by = {};
-    r.data.forEach((b) => { const c = (by[b.member_id] = by[b.member_id] || { name: b.customer_name, phone: b.customer_phone, done: 0, upcoming: 0, next: null, last: null, earned: 0 }); c.earned += b.artisan_amount || 0; const t = new Date(b.slot_start).getTime(); if (t > now) { c.upcoming++; if (!c.next || t < new Date(c.next).getTime()) c.next = b.slot_start; } else { c.done++; if (!c.last) c.last = b.slot_start; } });
+    r.data.forEach((b) => { const c = (by[b.member_id] = by[b.member_id] || { id: b.member_id, name: b.customer_name, phone: b.customer_phone, done: 0, upcoming: 0, next: null, last: null, earned: 0 }); c.earned += b.artisan_amount || 0; const t = new Date(b.slot_start).getTime(); if (t > now) { c.upcoming++; if (!c.next || t < new Date(c.next).getTime()) c.next = b.slot_start; } else { c.done++; if (!c.last) c.last = b.slot_start; } });
     const list = Object.values(by).sort((x, y) => (y.upcoming - x.upcoming) || String(y.last).localeCompare(String(x.last)));
     const card = h('div', { class: 'glass card' }, h('h3', {}, 'My clients (' + list.length + ')'), h('p', { class: 'mute' }, 'People who have paid to train with you.'));
-    list.forEach((c) => card.append(h('div', { class: 'line' }, h('span', {}, h('b', {}, c.name), ' ', h('span', { class: 'mute' }, c.phone)),
-      h('span', { class: 'mute' }, c.upcoming ? 'Next ' + H.fmtSlot(c.next) : c.last ? 'Last ' + H.fmtSlot(c.last) : ''), h('b', {}, c.done + ' done, ' + c.upcoming + ' coming'))));
+    list.forEach((c) => {
+      const slot = h('div');
+      card.append(h('div', { class: 'line' }, h('span', {}, h('b', {}, c.name), ' ', h('span', { class: 'mute' }, c.phone)),
+        h('span', { class: 'mute' }, c.upcoming ? 'Next ' + H.fmtSlot(c.next) : c.last ? 'Last ' + H.fmtSlot(c.last) : ''), h('b', {}, c.done + ' done, ' + c.upcoming + ' coming'),
+        h('button', { class: 'btn ghost small', onclick: () => { if (slot.childNodes.length) slot.replaceChildren(); else clientProgress(c.id, slot); } }, 'Progress')), slot);
+    });
     v.append(card);
   }
 
