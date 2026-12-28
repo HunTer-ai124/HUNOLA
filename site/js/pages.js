@@ -930,6 +930,19 @@
   }
 
   /* ---------- provider home ---------- */
+  // The trainer's own clients. Built from paid bookings, so only people who paid are listed.
+  async function myClients(v, a) {
+    const r = await H.sb.from('bookings').select('member_id, customer_name, customer_phone, slot_start, status, artisan_amount').eq('artisan_id', a.id).in('status', ['paid', 'done_pending', 'done']).order('slot_start', { ascending: false });
+    if (r.error || !r.data.length) return;
+    const now = Date.now(), by = {};
+    r.data.forEach((b) => { const c = (by[b.member_id] = by[b.member_id] || { name: b.customer_name, phone: b.customer_phone, done: 0, upcoming: 0, next: null, last: null, earned: 0 }); c.earned += b.artisan_amount || 0; const t = new Date(b.slot_start).getTime(); if (t > now) { c.upcoming++; if (!c.next || t < new Date(c.next).getTime()) c.next = b.slot_start; } else { c.done++; if (!c.last) c.last = b.slot_start; } });
+    const list = Object.values(by).sort((x, y) => (y.upcoming - x.upcoming) || String(y.last).localeCompare(String(x.last)));
+    const card = h('div', { class: 'glass card' }, h('h3', {}, 'My clients (' + list.length + ')'), h('p', { class: 'mute' }, 'People who have paid to train with you.'));
+    list.forEach((c) => card.append(h('div', { class: 'line' }, h('span', {}, h('b', {}, c.name), ' ', h('span', { class: 'mute' }, c.phone)),
+      h('span', { class: 'mute' }, c.upcoming ? 'Next ' + H.fmtSlot(c.next) : c.last ? 'Last ' + H.fmtSlot(c.last) : ''), h('b', {}, c.done + ' done, ' + c.upcoming + ' coming'))));
+    v.append(card);
+  }
+
   async function providerHome(v) {
     const st = H.state;
     if (!st.mine) {
@@ -956,6 +969,7 @@
     if (heldAmt > 0) wal.append(h('p', { class: 'mute' }, 'Paid by clients, waiting for the sessions to finish ' + H.money(heldAmt)));
     (w.data || []).slice(0, 12).forEach((x) => wal.append(h('div', { class: 'line' }, h('span', {}, x.kind === 'payout' ? 'Paid out' : x.note || 'Session'), h('span', { class: 'mute' }, H.fmtDate(x.created_at)), h('b', { class: x.amount < 0 ? 'neg' : '' }, (x.amount < 0 ? '-' : '+') + H.money(Math.abs(x.amount))))));
     v.append(wal);
+    await myClients(v, a);
     if (art.door === 'Fitness') await trainerClasses(v, art);
     // booking requests waiting for my answer
     {
