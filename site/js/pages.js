@@ -20,10 +20,12 @@
     const handle = () => h('i', { class: 'gold' });
     const leafL = h('button', { class: 'leaf l', 'aria-label': 'Open the Fitness door', onclick: () => go('Fitness', leafL) }, handle(), h('span', { class: 'tag' }, 'FITNESS'));
     const leafR = h('button', { class: 'leaf r', 'aria-label': 'Open the Stylist door', onclick: () => go('Stylist', leafR) }, handle(), h('span', { class: 'tag' }, 'STYLIST'));
+    const btnL = h('button', { class: 'btn small doorbtn l', onclick: () => go('Fitness', leafL) }, 'Open the Fitness door');
+    const btnR = h('button', { class: 'btn small doorbtn r', onclick: () => go('Stylist', leafR) }, 'Open the Stylist door');
     const scene = h('div', { class: 'scene' },
       h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide9.jpg)' }),
       h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide1.jpg)' }),
-      leafL, leafR);
+      leafL, leafR, btnL, btnR);
     return scene;
   }
 
@@ -34,10 +36,10 @@
 
   P.home = async function () {
     const v = view();
-    const lines = ['Two doors. One name you can trust.', 'Bringing fitness to your doorstep.'];
+    const lines = ['Two doors. One name you can trust.', 'Fitness and style, brought to your comfort zone. No excuses. 2027 starts now.'];
     const rot = h('h1', { class: 'rotate' }, lines.map((t, i) => h('span', { class: i === 0 ? 'on' : '' }, t)));
     v.append(h('section', { class: 'hero' }, rot,
-      h('p', { class: 'lead' }, 'Hair, fitness and lifestyle, done properly. Choose a door, tap it, and step inside.')));
+      h('p', { class: 'lead' }, 'First class trainers and stylists, certified, rated and ready to come to you.')));
     {   // the two lines swap slowly, each one stays on screen a long time
       let n = 0;
       const t = setInterval(() => {
@@ -45,44 +47,26 @@
         const sp = [...rot.children]; sp[n].classList.remove('on'); n = (n + 1) % sp.length; sp[n].classList.add('on');
       }, 9000);
     }
-    v.append(doorsScene(), h('p', { class: 'hint' }, 'Tap the left door for Fitness or the right door for Stylist'));
-    v.append(h('div', { class: 'two-btn' }, h('a', { class: 'btn', href: '#/door/Fitness' }, 'Open the Fitness door'), h('a', { class: 'btn', href: '#/door/Stylist' }, 'Open the Stylist door')));
+    v.append(doorsScene());
 
     v.append(h('section', { class: 'glass card about' },
       h('h2', {}, 'About Hun\u1ECDl\u00E1'),
-      h('p', {}, 'Hun\u1ECDl\u00E1 brings hair, fitness and lifestyle professionals and their clients together in one trusted place. Every trainer is certified, every price is fixed and shown up front, and every booking is secured before the session starts. Clients get quality without the guesswork. Professionals get steady bookings and a reliable way to get paid.'),
+      h('p', {}, 'Hun\u1ECDl\u00E1 is where hair, fitness and lifestyle meet, and where the best professionals come to you. We bring first class trainers and stylists into your comfort zone, at home, online or wherever you are, so nothing stands between you and the person you want to be.'),
+      h('p', {}, 'You have the goal. We remove the excuses. No traffic, no waiting rooms and no guessing who you will get. Every trainer holds a recognised certificate that our team checks before they go live. Every price is fixed and shown before you book. Every session is paid safely on the page and rated by you afterwards, so the quality keeps rising.'),
+      h('p', {}, h('b', {}, '2027 is your year. Do not start it with another excuse. Book your first session today.')),
       h('div', { class: 'three' },
-        h('div', {}, h('h4', {}, 'See the price first'), h('p', { class: 'mute' }, 'Prices are fixed and shown before you book. Home visits add one clear transport fare. Online sessions add none.')),
-        h('div', {}, h('h4', {}, 'Book a time that is really free'), h('p', { class: 'mute' }, 'You only see free hours. Once an hour is booked, nobody else can take it.')),
-        h('div', {}, h('h4', {}, 'Pay safely'), h('p', { class: 'mute' }, 'You pay on the page. Your provider is paid after the session is done, then you rate it.')))));
+        h('div', {}, h('h4', {}, 'Real professionals, checked'), h('p', { class: 'mute' }, 'Certified trainers and skilled stylists, checked by our team and rated by real clients after every session.')),
+        h('div', {}, h('h4', {}, 'Results, not excuses'), h('p', { class: 'mute' }, 'Train online from anywhere, or have a professional come to your door. Pick the days that fit your life and stay consistent.')),
+        h('div', {}, h('h4', {}, 'Worth every naira'), h('p', { class: 'mute' }, 'Fixed prices, no hidden surprises, and the one to one attention of a first class professional. You are paying for a stronger, sharper you, not for a gym you never get to.')))));
 
     v.append(h('section', { class: 'steps glass card' }, h('h3', {}, 'How it works'),
       h('ol', {}, h('li', {}, 'Open a door and pick a provider.'), h('li', {}, 'Choose the service and a free time.'), h('li', {}, 'Pay on the page.'), h('li', {}, 'Enjoy the session, then confirm and rate it.'))));
 
-    const jobs = h('section', { class: 'jobs' }, h('h2', { class: 'white' }, 'We are looking for you'),
-      h('p', { class: 'white' }, 'Hun\u1ECDl\u00E1 is opening in Lagos. Join as one of our first providers.'));
-    const jg = h('div', { class: 'grid2' });
-    JOBS.forEach((j) => jg.append(h('div', { class: 'glass card job' }, h('span', { class: 'badge' }, j.door + ' door'), h('h3', {}, j.title),
-      h('ul', {}, j.lines.map((l) => h('li', {}, l))),
-      h('h4', {}, 'How you earn'), h('p', { class: 'mute' }, 'You keep the service price after the Hun\u1ECDl\u00E1 commission, plus the full transport fare on home visits. Your wallet is paid every weekend.'),
-      h('a', { class: 'btn', href: '#/join' }, 'Create my profile'))));
-    jobs.append(jg);
-    v.append(jobs);
-
     const fu = H.socialLinks({ instagram: H.state.settings.social_instagram, x: H.state.settings.social_x, linkedin: H.state.settings.social_linkedin, facebook: H.state.settings.social_facebook, tiktok: H.state.settings.social_tiktok });
     if (fu) v.append(h('section', { class: 'glass card follow' }, h('h3', {}, 'Follow Hun\u1ECDl\u00E1'), h('p', { class: 'mute' }, 'See our latest work, tips and offers. Share our posts and help us grow.'), fu));
-    const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
-      h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
-    const name = h('input', { placeholder: 'Your name' }), phone = h('input', { placeholder: 'Phone number', inputmode: 'tel' }), what = h('input', { placeholder: 'What needs fixing, for example a leaking tap' });
-    const out = h('div');
-    soon.append(h('div', { class: 'two' }, name, phone), what, h('button', { class: 'btn ghost', style: 'margin-top:8px', onclick: async () => {
-      out.replaceChildren();
-      if (!name.value.trim() || !what.value.trim()) return out.append(H.note('err', 'Please add your name and the problem.'));
-      const r = await H.sb.from('waitlist').insert({ name: name.value.trim(), phone: phone.value.trim(), service: what.value.trim(), user_id: H.state.user ? H.state.user.id : null });
-      if (r.error) return out.append(H.note('err', H.errText(r.error)));
-      out.append(H.note('ok', 'Thank you. We will call you when this door opens.')); name.value = phone.value = what.value = '';
-    } }, 'Tell us'), out);
-    v.append(soon);
+    v.append(h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon')));
+    // log in and sign up sit last, only for people who are not signed in
+    if (H.role() === 'guest') v.append(h('div', { class: 'two-btn', style: 'margin-top:14px' }, h('a', { class: 'btn', href: '#/login' }, 'Log in'), h('a', { class: 'btn', href: '#/signup' }, 'Create account')));
   };
 
   /* ---------- inside a door, the corner of a room, red wall and blue wall ---------- */
@@ -435,10 +419,22 @@
     door = (door === 'Fitness' || door === 'Stylist') ? door : '';
     view().append(authForm('signup', 'member', door));
   };
+  // The two provider cards live here now, only for people who want to register.
+  function joinCards() {
+    const jobs = h('section', { class: 'jobs' }, h('h2', { class: 'white' }, 'We are looking for you'),
+      h('p', { class: 'white' }, 'Hun\u1ECDl\u00E1 is opening in Lagos. Join as one of our first providers.'));
+    const jg = h('div', { class: 'grid2' });
+    JOBS.forEach((j) => jg.append(h('div', { class: 'glass card job' }, h('span', { class: 'badge' }, j.door + ' door'), h('h3', {}, j.title),
+      h('ul', {}, j.lines.map((l) => h('li', {}, l))),
+      h('h4', {}, 'How you earn'), h('p', { class: 'mute' }, 'You keep the service price after the Hun\u1ECDl\u00E1 commission, plus the full transport fare on home visits. Your wallet is paid every weekend.'))));
+    jobs.append(jg);
+    return jobs;
+  }
   P.join = () => {
     const v = view();
     v.append(h('section', { class: 'hero small' }, h('h1', {}, 'Have a skill? Get clients near you.'),
       h('p', { class: 'lead' }, 'Barbers and stylists use the Stylist door and keep the fixed Hun\u1ECDl\u00E1 prices. Fitness trainers use the Fitness door and must be certified. Online sessions let you train people anywhere.')),
+      joinCards(),
       h('div', { class: 'glass card' }, h('h3', {}, 'What you get'), h('ul', {}, h('li', {}, 'A page with your photos and your free hours'), h('li', {}, 'Clients book only the hours you are free'), h('li', {}, 'A wallet that is paid every weekend'), h('li', {}, 'Ratings and reviews that grow your name'))),
       authForm('signup', 'artisan'));
   };
