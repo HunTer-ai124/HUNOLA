@@ -810,6 +810,34 @@
       h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/pro/' + p.artisan_id }, 'Book more sessions'))));
   }
 
+  // Phase 4. Two small cards at the top of My account for clients. Rate finished sessions, and answer the check up.
+  async function rateAndCheckup(v) {
+    const me = H.state.user.id;
+    const ck = await H.sb.from('checkups').select('*, artisans(display_name)').eq('member_id', me).is('answered_at', null).order('sent_at', { ascending: false }).limit(1);
+    if (ck.data && ck.data.length) {
+      const c = ck.data[0], note = h('textarea', { rows: 2, placeholder: 'Anything you want us to know? (optional)' }), out = h('div');
+      const send = async (ans) => {
+        const r = await H.sb.rpc('answer_checkup', { p_id: c.id, p_answer: ans, p_note: note.value });
+        if (r.error) return out.replaceChildren(H.note('err', H.errText(r.error)));
+        H.toast('Thank you. We got your answer.'); card.remove();
+      };
+      var card = h('div', { class: 'glass card' }, h('h3', {}, 'How are your sessions going?'),
+        h('p', { class: 'mute' }, 'You are training with ' + ((c.artisans && c.artisans.display_name) || 'your trainer') + '. Tell us honestly, it takes 10 seconds.'),
+        note, h('div', { class: 'row' },
+          h('button', { class: 'btn small', onclick: () => send('great') }, 'Going great'),
+          h('button', { class: 'btn ghost small', onclick: () => send('okay') }, 'It is okay'),
+          h('button', { class: 'btn ghost small', onclick: () => send('help') }, 'I need help')), out);
+      v.append(card);
+    }
+    const rt = await H.sb.from('bookings').select('*').eq('member_id', me).eq('status', 'done').is('rating', null).order('slot_start', { ascending: false }).limit(3);
+    (rt.data || []).forEach((b) => {
+      const box = h('div', { class: 'glass card' }, h('h3', {}, 'Rate your session'),
+        h('p', { class: 'mute' }, b.service_name + ' with ' + b.artisan_name + ', ' + H.fmtSlot(b.slot_start)));
+      box.append(rateBox(b, () => box.remove()));
+      v.append(box);
+    });
+  }
+
   P.me = async function () {
     const v = view(), st = H.state;
     if (!st.user) return H.go('#/login');
@@ -821,6 +849,7 @@
       v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/admin' }, 'Open admin'), h('a', { class: 'btn ghost', href: '#/fitness/personal' }, 'Book a trainer'), h('a', { class: 'btn ghost', href: '#/door/Stylist/book' }, 'Book a stylist')));
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
+    if (role !== 'artisan') await rateAndCheckup(v);
     await myTrainer(v);
     if (role !== 'artisan') await bodyProgress(v);
     await memberBookings(v);

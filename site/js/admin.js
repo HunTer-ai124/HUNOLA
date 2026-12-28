@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['members', 'Members'], ['subs', 'Subscribers'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['money', 'Commission and marketing'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['members', 'Members'], ['subs', 'Subscribers'], ['calls', 'Needs a call'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['money', 'Commission and marketing'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -166,10 +166,10 @@
   };
 
   // Subscribers. Every client with a pinned trainer, how far their 4 week plan has gone, and who needs a call.
-  T.subs = async function () {
+  async function subRows() {
     const pn = await H.sb.from('trainer_pins').select('*, artisans(display_name)').is('ended_at', null).order('started_at', { ascending: false });
-    if (pn.error) return H.note('err', H.errText(pn.error) + ' Run update41.sql in Supabase first.');
-    if (!pn.data.length) return h('p', { class: 'mute' }, 'No client has a pinned trainer yet. A client is pinned the moment they pay for a session with a fitness trainer.');
+    if (pn.error) return { error: H.errText(pn.error) + ' Run update41.sql in Supabase first.', rows: [] };
+    if (!pn.data.length) return { rows: [] };
     const ids = pn.data.map((x) => x.member_id);
     const [pf, bk] = await Promise.all([
       H.sb.from('profiles').select('id, full_name, email, phone').in('id', ids),
@@ -184,8 +184,16 @@
       const ends = new Date(p.started_at).getTime() + 28 * DAY;
       const state = through >= now - DAY ? 'Active' : now < ends ? 'Payment due' : 'Plan ended';
       const w = who[p.member_id] || {};
-      rows.push({ name: w.full_name || '', email: w.email || '', phone: w.phone || '', trainer: p.artisans ? p.artisans.display_name : '', since: p.started_at, perWeek, weeks, through, ends, state });
+      rows.push({ id: p.member_id, name: w.full_name || '', email: w.email || '', phone: w.phone || '', trainer: p.artisans ? p.artisans.display_name : '', since: p.started_at, perWeek, weeks, through, ends, state });
     });
+    return { rows };
+  }
+
+  T.subs = async function () {
+    const sr = await subRows();
+    if (sr.error) return H.note('err', sr.error);
+    const rows = sr.rows;
+    if (!rows.length) return h('p', { class: 'mute' }, 'No client has a pinned trainer yet. A client is pinned the moment they pay for a session with a fitness trainer.');
     const f = h('select', {}, ...['Any status', 'Active', 'Payment due', 'Plan ended'].map((x) => h('option', {}, x)));
     const box = h('div'), count = h('p', { class: 'mute' });
     const draw = () => {
@@ -196,6 +204,32 @@
     };
     f.addEventListener('change', draw); draw();
     return h('div', {}, h('p', { class: 'mute' }, 'A plan is 4 weeks and clients pay week by week. Paid until is the date of their last paid session.'), f, count, box);
+  };
+
+
+  // Clients the team should phone or message
+  T.calls = async function (redraw) {
+    const sr = await subRows();
+    if (sr.error) return H.note('err', sr.error);
+    const ck = await H.sb.from('checkups').select('*').not('answered_at', 'is', null).in('answer', ['okay', 'help']).order('answered_at', { ascending: false }).limit(100);
+    const month = new Date(Date.now() - 30 * 86400000).toISOString();
+    const lr = await H.sb.from('bookings').select('member_id, customer_name, artisan_name, rating, review, done_at').not('rating', 'is', null).lte('rating', 3).gte('done_at', month).order('done_at', { ascending: false }).limit(100);
+    const ids = new Set(); sr.rows.forEach((r) => ids.add(r.id)); (ck.data || []).forEach((c) => ids.add(c.member_id)); (lr.data || []).forEach((x) => ids.add(x.member_id));
+    const pf = ids.size ? await H.sb.from('profiles').select('id, full_name, email, phone').in('id', [...ids]) : { data: [] };
+    const who = {}; (pf.data || []).forEach((x) => { who[x.id] = x; });
+    const list = [];
+    sr.rows.forEach((r) => { if (r.state !== 'Active') list.push([r.name, r.phone, r.email, r.state === 'Payment due' ? 'Payment due, plan ends ' + H.fmtDate(new Date(r.ends).toISOString()) : 'Plan ended ' + H.fmtDate(new Date(r.ends).toISOString()), r.trainer]); });
+    (ck.data || []).forEach((c) => { const w = who[c.member_id] || {}; list.push([w.full_name || '', w.phone || '', w.email || '', (c.answer === 'help' ? 'Said I need help' : 'Said it is okay') + (c.note ? '. ' + c.note : ''), '']); });
+    (lr.data || []).forEach((x) => { const w = who[x.member_id] || {}; list.push([w.full_name || x.customer_name || '', w.phone || '', w.email || '', 'Gave ' + x.rating + ' stars' + (x.review ? '. ' + x.review : ''), x.artisan_name || '']); });
+    const send = h('button', { class: 'btn small', onclick: async (ev) => {
+      const b = ev.target; b.disabled = true;
+      const x = await H.callFn({ kind: 'checkups_run' });
+      b.disabled = false;
+      H.toast(x && x.ok ? 'Check ups sent to ' + x.sent + ' client(s)' : (x && x.error) || 'It could not run. Redeploy the function first.');
+    } }, 'Send check ups now');
+    return h('div', {}, h('p', { class: 'mute' }, 'These clients need a call or message. It lists plans that are due or ended, clients who said it is okay or they need help, and ratings of 3 stars or less in the last 30 days.'),
+      h('p', { class: 'mute' }, 'Check ups go out 3 days after a client starts with a trainer. Press the button to send any that are due.'), send,
+      list.length ? table(['Client', 'Phone', 'Email', 'Why', 'Trainer'], list) : h('p', { class: 'mute' }, 'Nobody needs a call right now.'));
   };
 
   T.signups = async function () {
