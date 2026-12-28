@@ -344,3 +344,40 @@ a:hover{color:#fff}
 main h1,main h2,main h3,main h4,.frame h2,.frame h3,.frame h4,.clear h2,.clear h3,.clear h4,.glass h2,.glass h3,.glass h4{color:#ffd23f;-webkit-text-fill-color:#ffd23f}
 .glass p,.glass span,.glass li,.glass label,.glass b,.glass small,.glass td,.glass th,.glass .mute{color:#fff}
 .chip,.slot{color:#14213d}.chip.on,.slot.on{color:#fff}
+
+/* update 35, tables on dark pages, yellow headings and white words */
+.tablewrap th,table th{color:#ffd23f;-webkit-text-fill-color:#ffd23f;text-shadow:0 1px 2px #000;font-weight:800}
+.tablewrap td,table td{color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px #000}
+.tablewrap td a,table td a{color:#ffd23f;-webkit-text-fill-color:#ffd23f}
+.mute{color:#ffe9a8}
+
+/* update 40, no blue anywhere. Every written word is white or yellow, on every page. */
+:root{--navy:#ffd23f;--blue:#ffd23f;--ink:#fff;--mute:#fff3c4}
+body{color:#fff}
+.btn,.clear .btn:not(.ghost):not(.slot),.top .btn{background:#ffd23f;color:#1a1200;text-shadow:none}
+.btn:hover{background:#fff;color:#1a1200}
+.btn.ghost,.clear .btn.ghost{background:rgba(0,0,0,.25);color:#ffd23f;border:2px solid #ffd23f}
+.btn.ghost:hover{background:#ffd23f;color:#1a1200}
+.chip,.slot{background:#fff;border-color:#c9a24a;color:#3a2500}
+.chip.on,.slot.on,.clear .slot.on{background:#ffd23f;border-color:#ffd23f;color:#1a1200}
+.soc,.avatar.ph{background:#ffd23f;color:#1a1200}
+.soc:hover{background:#fff}
+.sign h2{color:#ffd23f}
+.wallet .bal,.sv,.stat .sv{color:#ffd23f}
+nav a{color:#fff}
+/* tables, dark panel, yellow headings, white words */
+.tablewrap{background:rgba(8,12,26,.82) !important;border:1px solid rgba(255,210,63,.35)}
+.tablewrap th,table th{color:#ffd23f !important;-webkit-text-fill-color:#ffd23f !important;background:transparent !important;text-shadow:none !important;border-bottom:2px solid #ffd23f !important}
+.tablewrap td,table td{color:#fff !important;-webkit-text-fill-color:#fff !important;text-shadow:none !important;border-bottom:1px solid rgba(255,255,255,.2) !important}
+.tablewrap *{color:inherit}
+.tablewrap td a,.tablewrap td .btn.ghost{color:#ffd23f !important;-webkit-text-fill-color:#ffd23f !important}
+/* all words on the dark pages */
+main h1,main h2,main h3,main h4,main h5,main h6{color:#ffd23f !important;-webkit-text-fill-color:#ffd23f !important}
+main :is(p,span,li,label,small,b,strong,em,dt,dd,summary,div):not(.btn):not(.chip):not(.slot):not(.badge):not(.bellcount):not(.status):not(.note):not(.frame *):not(.door *):not(.board *):not(.tablewrap *){color:#fff}
+main .mute,main p.mute,main span.mute,main div.mute{color:#fff3c4 !important}
+main a:not(.btn){color:#ffd23f}
+.note{color:#fff;border-color:#ffd23f}
+.note.ok{color:#fff;border-color:#6fe3a0}
+.note.err{color:#ffd23f;border-color:#ff8f87}
+.status,.s-approved,.s-paid,.s-done,.s-accepted,.s-confirmed,.s-awaiting_payment,.s-pending,.s-cancelled,.s-rejected{color:#fff}
+.s-awaiting_payment,.s-pending{color:#ffd23f}
