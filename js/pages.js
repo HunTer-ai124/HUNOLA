@@ -34,9 +34,17 @@
 
   P.home = async function () {
     const v = view();
-    v.append(h('section', { class: 'hero' },
-      h('h1', {}, 'Two doors. One name you can trust.'),
+    const lines = ['Two doors. One name you can trust.', 'Bringing fitness to your doorstep.'];
+    const rot = h('h1', { class: 'rotate' }, lines.map((t, i) => h('span', { class: i === 0 ? 'on' : '' }, t)));
+    v.append(h('section', { class: 'hero' }, rot,
       h('p', { class: 'lead' }, 'Hair, fitness and lifestyle, done properly. Choose a door, tap it, and step inside.')));
+    {   // the two lines swap slowly, each one stays on screen a long time
+      let n = 0;
+      const t = setInterval(() => {
+        if (!rot.isConnected) return clearInterval(t);
+        const sp = [...rot.children]; sp[n].classList.remove('on'); n = (n + 1) % sp.length; sp[n].classList.add('on');
+      }, 9000);
+    }
     v.append(doorsScene(), h('p', { class: 'hint' }, 'Tap the left door for Fitness or the right door for Stylist'));
     v.append(h('div', { class: 'two-btn' }, h('a', { class: 'btn', href: '#/door/Fitness' }, 'Open the Fitness door'), h('a', { class: 'btn', href: '#/door/Stylist' }, 'Open the Stylist door')));
 
@@ -64,7 +72,6 @@
     const fu = H.socialLinks({ instagram: H.state.settings.social_instagram, x: H.state.settings.social_x, linkedin: H.state.settings.social_linkedin, facebook: H.state.settings.social_facebook, tiktok: H.state.settings.social_tiktok });
     if (fu) v.append(h('section', { class: 'glass card follow' }, h('h3', {}, 'Follow Hun\u1ECDl\u00E1'), h('p', { class: 'mute' }, 'See our latest work, tips and offers. Share our posts and help us grow.'), fu));
     const soon = h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon'),
-      h('div', { class: 'chips static' }, ['Plumbing', 'Electrical', 'Carpentry', 'Cleaning'].map((x) => h('span', { class: 'chip' }, x + ' \u00B7 coming soon'))),
       h('p', { class: 'mute' }, 'Spotted a problem at home? Tell us. We know someone who can fix it.'));
     const name = h('input', { placeholder: 'Your name' }), phone = h('input', { placeholder: 'Phone number', inputmode: 'tel' }), what = h('input', { placeholder: 'What needs fixing, for example a leaking tap' });
     const out = h('div');
@@ -101,7 +108,7 @@
 
     const left = h('div', { class: 'wall red' }, h('h2', { class: 'wtitle' }, door === 'Fitness' ? 'Our trainers' : 'Our stylists'));
     const right = h('div', { class: 'wall blue' }, h('h2', { class: 'wtitle' }, 'Price list'));
-    const board = h('div', { class: 'board' });
+    const board = h('div', { class: 'board' + (door === 'Stylist' ? ' clear' : '') });
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
     let pickService = null;
@@ -110,9 +117,9 @@
       if (proId) board.append(h('p', { class: 'mute' }, 'Tap a service to pick it and book.'));
       Object.entries(groups).forEach(([g, list]) => board.append(h('h4', {}, g), ...list.map((c) => {
         const bookable = proId && c.price !== null;
-        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price) + (bookable ? '  \u203A' : '')));
+        return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))) + (bookable ? '  \u203A' : '')));
       })));
-      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(+(H.state.settings.class_price || 1500)) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
+      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(H.classPrice(+(H.state.settings.class_price || 1500))) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     };
     drawBoard(null);
@@ -121,7 +128,7 @@
 
     const frames = h('div', { class: 'frames' });
     left.append(frames);
-    const room = h('section', { class: 'room' }, left, right, h('div', { class: 'floor' }));
+    const room = h('section', { class: 'room' + (door === 'Stylist' ? ' clearroom' : '') }, left, right, h('div', { class: 'floor' }));
     v.append(h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, info.title + ' door'), h('p', { class: 'roomline' }, info.line), room));
 
     let list = [];
@@ -148,7 +155,7 @@
       };
       right.append(holder);
       if (multi) {
-        holder.append(h('div', { class: 'glass card' }, h('h3', {}, 'First, choose your stylist'), h('p', { class: 'mute' }, 'Tap the stylist you want on the red wall. Then you can pick services and a time.')));
+        holder.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'First, choose your stylist'), h('p', { class: 'mute' }, 'Tap the stylist you want on the red wall. Then you can pick services and a time.')));
         pickStylist = async (id) => {
           frames.querySelectorAll('.frame.pickable').forEach((f) => f.classList.remove('chosen'));
           const i = list.findIndex((x) => x.id === id);
@@ -162,7 +169,7 @@
     if (door === 'Stylist' && ['artisan', 'admin'].includes(H.role())) frames.append(h('a', { class: 'frame create small', href: '#/join' }, h('h3', {}, 'Barber or stylist?'), h('span', { class: 'btn small' }, 'Create your profile')));
 
     const pins = list.filter((x) => x.base_lat != null).map((x) => ({ id: x.id, name: x.display_name, lat: x.base_lat, lng: x.base_lng }));
-    if (pins.length) { const mp = h('section', { class: 'glass card' }, h('h3', {}, 'Where our ' + (door === 'Fitness' ? 'trainers' : 'stylists') + ' are based'), h('p', { class: 'mute' }, 'Tap a pin to see who is nearby. Home visits start from these areas.')); H.areaMap(mp, pins); v.append(mp); }
+    if (pins.length) { const mp = h('section', { class: 'glass card clear' }, h('h3', {}, 'Where our ' + (door === 'Fitness' ? 'trainers' : 'stylists') + ' are based'), h('p', { class: 'mute' }, 'Tap a pin to see who is nearby. Home visits start from these areas.')); H.areaMap(mp, pins); v.append(mp); }
     if (door === 'Fitness') v.append(await classesWall());
   };
 
@@ -175,57 +182,177 @@
     v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Stylist'), h('p', { class: 'roomline' }, 'Barbers and stylists who come to your door.')));
     const pts = h('div', { class: 'pointgrid' },
-      h('div', { class: 'glass card point' }, h('h3', {}, 'We come to you'), h('p', { class: 'mute' }, 'Home service across Lagos. Your stylist travels to your location, with their own tools.')),
-      h('div', { class: 'glass card point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
-      h('div', { class: 'glass card point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'We come to you'), h('p', { class: 'mute' }, 'Home service across Lagos. Your stylist travels to your location, with their own tools.')),
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'Fixed Hun\u1ECDl\u00E1 prices'), h('p', { class: 'mute' }, 'The price you see is the price. A fixed transport fare of ' + H.money(H.transportFee()) + ' is added for the visit.')),
+      h('div', { class: 'glass card clear point' }, h('h3', {}, 'Your stylist confirms first'), h('p', { class: 'mute' }, 'You pay only after your stylist accepts. If they cannot reach you, they tell you why and you send the same booking to another stylist close to you.')));
     v.append(pts);
-    const list = h('div', { class: 'glass card' }, h('h3', {}, 'What we offer'));
+    const list = h('div', { class: 'glass card clear' }, h('h3', {}, 'What we offer'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    Object.entries(groups).forEach(([g, rows]) => list.append(h('h4', {}, g), ...rows.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))))))));
     if (!items.length) list.append(h('p', { class: 'mute' }, 'The price list could not be loaded. Please refresh the page.'));
     v.append(list);
-    v.append(h('div', { class: 'glass card' }, h('h3', {}, 'How it works'),
+    v.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'How it works'),
       h('ol', { class: 'steps' }, h('li', {}, 'Choose your services and a time.'), h('li', {}, 'Send your booking request to your stylist.'), h('li', {}, 'Your stylist accepts, or tells you why not.'), h('li', {}, 'Pay safely on the page, and your stylist comes to you.'))));
-    v.append(h('a', { class: 'btn big', href: '#/door/Stylist/book' }, 'See the stylists and book'));
+    v.append(h('a', { class: 'btn big amber', href: '#/door/Stylist/book' }, 'See the stylists and book'));
   }
 
   /* ---------- the Fitness door. Two big choices first, Group Training and Personal Training ---------- */
-  const COMMUNITIES = ['Aerobics', 'Yoga', 'Pilates', 'HIIT', 'AB Blast', 'Dance', 'Butt and Glutes', 'Running', 'Spinning', 'Football'];
+  const COMMUNITIES = H.COMMUNITIES;
   const PROGRAMMES = ['Butt and Glutes', 'AB Blast', 'Pilates', 'HIIT', 'Boxing'];
   P.fitness = async function (sub) {
     const v = view();
     if (sub === 'personal') return fitnessPersonal(v);
+    if (sub === 'trainers') return fitnessTrainers(v);
     if (sub === 'group') return fitnessGroup(v);
     v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Fitness'), h('p', { class: 'roomline' }, 'Choose how you want to train.')),
       h('div', { class: 'signs' },
-        h('a', { class: 'sign', href: '#/fitness/group' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('span', { class: 'btn' }, 'Open Group Training')),
-        h('a', { class: 'sign', href: '#/fitness/personal' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING'), h('p', {}, 'Private sessions with a certified trainer, an optional meal plan and private programmes.'), h('span', { class: 'btn' }, 'Open Personal Training'))));
+        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING (ONLINE)'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Open Group Training')),
+        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING (ONLINE)'), h('p', {}, 'Private online sessions with a certified trainer, and an optional meal plan.'), h('a', { class: 'btn', href: '#/fitness/personal' }, 'Open Personal Training'))),
+      h('div', { class: 'signs', style: 'margin-top:16px' }, h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'At your door'), h('h2', {}, 'HOME SERVICE PERSONAL TRAINING'), h('p', {}, 'A certified trainer comes to your home.'), h('span', { class: 'btn ghost', style: 'cursor:default' }, 'Coming soon'))));
   };
 
   async function fitnessGroup(v) {
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Group Training'), h('p', { class: 'roomline' }, 'Fitness communities, trained live online.')));
+    // a Fitness trainer sees only their own class and its members. Clients see all the classes.
+    const me = H.state.mine;
+    if (me && me.door === 'Fitness' && H.role() !== 'admin') {
+      v.append(h('h3', {}, 'My class and members'));
+      const lst = await H.sb.from('classes').select('id, title, start_at').eq('artisan_id', me.id).eq('status', 'scheduled').order('start_at');
+      if (!(lst.data || []).length) v.append(h('p', { class: 'mute', style: 'color:#fff' }, 'You have no class listed yet. List one from My account.'));
+      for (const c of (lst.data || [])) {
+        const m = await H.sb.rpc('class_members', { p_class: c.id });
+        v.append(h('div', { class: 'glass card clear' }, h('h4', {}, c.title + ' \u00B7 ' + when(c.start_at)),
+          (m.data || []).length ? h('p', {}, (m.data || []).map((x) => x.full_name || 'Member').join(', ')) : h('p', { class: 'mute' }, 'No one has joined yet.')));
+      }
+      return;
+    }
     const grid = h('div', { class: 'commgrid' });
-    COMMUNITIES.forEach((n) => grid.append(h('div', { class: 'glass card comm' }, h('h3', {}, n + ' Community'),
-      h('div', { class: 'vidsoon' }, 'Video coming soon'), h('p', { class: 'mute' }, 'Membership opens soon.'))));
+    let counts = {}, latest = {};
+    try {
+      const c = await H.sb.rpc('community_counts'); (c.data || []).forEach((x) => (counts[x.community] = x));
+      const lp = await H.sb.from('community_posts').select('community, media').order('created_at', { ascending: false }).limit(80);
+      (lp.data || []).forEach((x) => { if (!latest[x.community] && (x.media || []).length) latest[x.community] = x.media[0]; });
+    } catch (e) { /* the cards still show without numbers */ }
+    COMMUNITIES.forEach((n) => {
+      const c = counts[n] || { members: 0, posts: 0 }, m = latest[n];
+      const pic = !m ? h('div', { class: 'thumbpic' }, n) : H.isVideo(m) ? h('div', { class: 'thumbpic' }, h('video', { src: H.safeUrl(m) + '#t=0.5', muted: true, preload: 'metadata', playsinline: true, style: 'width:100%;height:100%;object-fit:cover;border-radius:12px' })) : h('div', { class: 'thumbpic', style: 'background-image:url("' + H.safeUrl(m) + '")' });
+      grid.append(h('a', { class: 'glass card comm', href: '#/community/' + encodeURIComponent(n), style: 'text-decoration:none' }, h('h3', {}, n + ' Community'), pic,
+        h('p', { class: 'mute meta' }, h('span', {}, c.members + ' member' + (+c.members === 1 ? '' : 's')), h('span', {}, c.posts + ' post' + (+c.posts === 1 ? '' : 's'))),
+        h('span', { class: 'btn small' }, 'Open and join')));
+    });
     v.append(h('h3', {}, 'Our communities'), grid);
     v.append(h('h3', {}, 'Join a class today'), await classesWall());
   }
 
+  /* ---------- one community, posts, members, classes ---------- */
+  P.community = async function (name) {
+    const v = view(), st = H.state;
+    if (!COMMUNITIES.includes(name)) return v.append(H.note('err', 'We could not find that community.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Back to Group Training'));
+    v.append(h('a', { href: '#/fitness/group', class: 'back' }, '\u2039 Group Training'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, name + ' Community'), h('p', { class: 'roomline' }, 'Posts and people training together.')));
+    // join and leave
+    const top = h('div', { class: 'glass card comm' });
+    const joinOut = h('div');
+    let joined = false, total = 0;
+    try {
+      const cc = await H.sb.rpc('community_counts'); const row = (cc.data || []).find((x) => x.community === name); total = row ? +row.members : 0;
+      if (st.user) { const m = await H.sb.from('community_members').select('member_id').eq('community', name).eq('member_id', st.user.id).maybeSingle(); joined = !!m.data; }
+    } catch (e) { /* ignore */ }
+    const drawTop = () => {
+      top.replaceChildren(h('p', {}, total + ' member' + (total === 1 ? '' : 's') + '.'));
+      const b = h('button', { class: 'btn' + (joined ? ' ghost' : ''), onclick: async () => {
+        joinOut.replaceChildren();
+        if (!st.user) return H.go('#/signup/Fitness');
+        b.disabled = true;
+        const r = joined ? await H.sb.from('community_members').delete().eq('community', name).eq('member_id', st.user.id) : await H.sb.from('community_members').insert({ community: name, member_id: st.user.id });
+        b.disabled = false;
+        if (r.error) return joinOut.append(H.note('err', H.errText(r.error)));
+        joined = !joined; total += joined ? 1 : -1; drawTop();
+      } }, joined ? 'You are in. Leave' : 'Join this community');
+      top.append(b, joinOut);
+    };
+    drawTop();
+    v.append(top);
+    // post box, for approved trainers and the admin
+    const canPost = st.user && (H.role() === 'admin' || (st.mine && st.mine.status === 'approved'));
+    const feed = h('div');
+    if (canPost) {
+      const files = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true });
+      const body = h('textarea', { rows: 3, placeholder: 'Share a workout, a tip or a video for the ' + name + ' community' });
+      const pout = h('div');
+      const go = h('button', { class: 'btn', onclick: async () => {
+        pout.replaceChildren();
+        const picked = [...files.files];
+        if (!body.value.trim() && !picked.length) return pout.append(H.note('err', 'Write something or add a picture or video.'));
+        go.disabled = true; pout.append(h('span', { class: 'mute' }, 'Posting...'));
+        const media = [], failed = [];
+        for (const f of picked) { try { media.push(await H.uploadMedia(f)); } catch (err) { failed.push(f.name + ' ' + H.errText(err)); } }
+        const who = (st.mine && st.mine.display_name) || (st.profile && st.profile.full_name) || 'Hun\u1ECDl\u00E1';
+        const r = await H.sb.from('community_posts').insert({ community: name, author_id: st.user.id, author_name: who, body: body.value.trim(), media });
+        go.disabled = false; pout.replaceChildren();
+        if (r.error) return pout.append(H.note('err', H.errText(r.error)));
+        body.value = ''; files.value = '';
+        pout.append(H.note(failed.length ? 'err' : 'ok', failed.length ? 'Posted, but these files were not added. ' + failed.join(' | ') : 'Posted.'));
+        drawFeed();
+      } }, 'Post');
+      v.append(h('div', { class: 'glass card postbox' }, h('h3', {}, 'Post to ' + name), body, h('p', { class: 'mute' }, 'Add pictures or videos. Any phone video works, up to 50 MB each.'), files, h('p'), go, pout));
+    }
+    // classes of the trainers in this community
+    const pros = await H.sb.from('artisans').select('id').eq('status', 'approved').eq('community', name);
+    const ids = (pros.data || []).map((x) => x.id);
+    // the classes are listed once, on the Group Training page, so they are not repeated inside a community
+    v.append(h('h3', {}, 'Posts'), feed);
+    async function drawFeed() {
+      feed.replaceChildren();
+      const r = await H.sb.from('community_posts').select('*').eq('community', name).order('created_at', { ascending: false }).limit(40);
+      if (r.error) return feed.append(H.note('err', 'We could not load the posts. ' + H.errText(r.error)));
+      if (!(r.data || []).length) return feed.append(h('p', { class: 'mute', style: 'color:#fff' }, 'No posts yet. Trainers will share workouts and videos here.'));
+      r.data.forEach((p) => {
+        const card = h('div', { class: 'glass card post' }, h('div', { class: 'who' }, h('b', {}, p.author_name || 'Hun\u1ECDl\u00E1'), h('span', { class: 'mute' }, H.fmtDate(p.created_at))));
+        if (p.body) card.append(h('p', { class: 'pbody' }, p.body));
+        const m = (p.media || []).filter((u) => H.safeUrl(u));
+        if (m.length) card.append(h('div', { class: 'gal' }, m.map((u, i) => H.mediaTile(u, m, i, ''))));
+        if (st.user && (p.author_id === st.user.id || H.role() === 'admin')) card.append(h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Delete this post?')) return; const d = await H.sb.from('community_posts').delete().eq('id', p.id); if (d.error) H.toast(H.errText(d.error)); else drawFeed(); } }, 'Delete'));
+        feed.append(card);
+      });
+    }
+    await drawFeed();
+  };
+
   async function fitnessPersonal(v) {
-    const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? c.price : null; };
-    const session = cat('Personal training at your home') || 8000, meal = cat('Meal plan, one week') || 3000;
+    const cat = (name) => { const c = H.state.catalog.find((x) => x.door === 'Fitness' && x.name === name); return c && c.price !== null ? H.priceOf(c) : null; };
+    const day = cat('Online training, 1 hour'), meal = cat('Meal plan, one week'), home = cat('Personal training at your home');
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
-    const pt = h('div', { class: 'glass card' }, h('h3', {}, 'Private training session'), h('p', { class: 'mute' }, H.money(session) + ' per session. The minimum booking is two training days.'));
-    [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days'), h('b', {}, H.money(session * d)))));
-    pt.append(h('p', { class: 'mute' }, 'Home visits add a transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
-    const ml = h('div', { class: 'glass card' }, h('h3', {}, 'Meal plan (optional)'), h('p', { class: 'mute' }, H.money(meal) + ' per week. Choose your goal, weight gain or weight loss. It is never added to your booking unless you choose it.'));
-    const pg = h('div', { class: 'glass card' }, h('h3', {}, 'Private fitness programmes'));
+    const pt = h('div', { class: 'glass card clear' }, h('h3', {}, 'Online personal training'),
+      h('p', {}, day ? 'Hun\u1ECDl\u00E1 Live. One to one coaching with a certified trainer, from home or anywhere in the world. Your goals, your schedule, real results. Choose 2 to 5 training days a week.' : 'Prices are coming soon.'));
+    if (day) [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days a week'), h('b', {}, H.money(H.shown(day * d))))));
+    pt.append(h('p', {}, 'Pick your days and times when you open a trainer. The trainer accepts first, then you pay.'));
+    const ml = h('div', { class: 'glass card clear' }, h('h3', {}, 'Meal plan (optional)'),
+      h('p', {}, meal ? H.money(H.shown(meal)) + ' per week. Choose your goal, weight gain or weight loss.' : 'Coming soon. Choose your goal, weight gain or weight loss.'));
+    const hm = h('div', { class: 'glass card clear' }, h('h3', {}, 'Personal training at your home'),
+      h('div', { class: 'line' }, h('span', {}, 'Home visits'), h('b', { class: home === null ? 'soon' : '' }, home === null ? 'Coming soon' : H.money(H.shown(home)) + ' per session')));
+    const pg = h('div', { class: 'glass card clear' }, h('h3', {}, 'Private fitness programmes'));
     PROGRAMMES.forEach((n) => pg.append(h('div', { class: 'line' }, h('span', {}, n), h('b', { class: 'soon' }, 'Coming soon'))));
-    v.append(pt, ml, pg, h('h3', {}, 'Choose your trainer'), h('p', { class: 'mute', style: 'color:#fff' }, 'Open a trainer, pick a free time and send your request. The trainer must accept before you pay.'));
+    const bookOut = h('div');
+    const bookBtn = h('button', { class: 'btn big', onclick: async () => {
+      bookOut.replaceChildren();
+      if (!H.state.user) return H.go('#/signup/Fitness');
+      if (!(await H.healthReady(bookOut))) return;   // sends a new client to the health form first
+      H.go('#/fitness/trainers');
+    } }, 'Book a trainer');
+    v.append(pt, hm, ml, h('h3', {}, 'Ready to train?'),
+      h('p', { class: 'mute', style: 'color:#fff' }, 'Fill in your quick health form once, then press Book a trainer. You pick your trainer and your days. The trainer must accept before you pay.'),
+      h('div', { class: 'row' }, bookBtn), bookOut);
+  }
+
+  // the list of trainers, opened from the Book a trainer button
+  async function fitnessTrainers(v) {
+    v.append(h('a', { href: '#/fitness/personal', class: 'back' }, '\u2039 Personal Training'),
+      h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Choose your trainer'), h('p', { class: 'roomline' }, 'Open a trainer, pick your days, and send your request. The trainer must accept before you pay.')));
     const frames = h('div', { class: 'frames' });
     v.append(frames);
     let list = [];
@@ -245,27 +372,28 @@
     const rs = rev.data || [], avg = rs.length ? rs.reduce((s, x) => s + x.rating, 0) / rs.length : 0;
     v.append(h('a', { href: a.door === 'Stylist' ? '#/door/Stylist/book' : '#/door/' + a.door, class: 'back' }, '\u2039 ' + a.door + ' door'));
     const left = h('div', { class: 'col' });
-    left.append(h('div', { class: 'glass card prohead' }, H.avatar(a), h('div', {},
+    left.append(h('div', { class: 'glass card clear prohead' }, H.avatar(a), h('div', {},
       h('h2', {}, a.display_name), a.verified ? h('span', { class: 'tick' }, '\u2713 Verified by Hun\u1ECDl\u00E1') : h('span', { class: 'mute' }, 'Not yet verified'),
       rs.length ? h('p', { class: 'star' }, H.stars(avg), ' ', h('span', { class: 'mute' }, avg.toFixed(1) + ' from ' + rs.length + ' review' + (rs.length > 1 ? 's' : ''))) : h('p', { class: 'mute' }, 'No reviews yet'),
       a.tagline ? h('p', {}, a.tagline) : null)));
     if (a.status !== 'approved') left.append(H.note('info', 'This page is not public yet. Status ' + a.status + '.'));
-    left.append(h('div', { class: 'glass card' }, h('h3', {}, 'About'), h('p', { class: 'pre' }, a.bio || 'No description yet.'),
+    left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'About'), h('p', { class: 'pre' }, a.bio || 'No description yet.'),
       a.years ? h('p', {}, h('b', {}, 'Experience '), a.years + ' years') : null,
       a.certification ? h('p', {}, h('b', {}, 'Certification '), a.certification) : null,
       a.areas ? h('p', {}, h('b', {}, 'Areas '), a.areas) : null,
+      a.community ? h('p', {}, h('b', {}, 'Community '), h('a', { href: '#/community/' + encodeURIComponent(a.community) }, a.community + ' Community')) : null,
       (a.specialties || []).length ? h('div', { class: 'chips static' }, a.specialties.map((s) => h('span', { class: 'chip' }, s))) : null));
-    { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
-    if (a.base_lat != null) { const mh = h('div', { class: 'glass card' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
-    const prices = h('div', { class: 'glass card' }, h('h3', {}, 'Services and prices'));
+    { const sl = H.socialLinks(a.socials); if (sl) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'Follow ' + a.display_name), sl)); }
+    if (a.base_lat != null) { const mh = h('div', { class: 'glass card clear' }, h('h3', {}, 'Where ' + a.display_name + ' is based'), h('p', { class: 'mute' }, 'Home visits start from this area.')); H.viewMap(mh, a.base_lat, a.base_lng, a.display_name); left.append(mh); }
+    const prices = h('div', { class: 'glass card clear' }, h('h3', {}, 'Services and prices'));
     const groups = {};
     items.forEach((c) => (groups[c.group_name] = groups[c.group_name] || []).push(c));
-    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, c.name), h('b', { class: c.price === null ? 'soon' : '' }, H.money(c.price))))));
+    Object.entries(groups).forEach(([g, list]) => prices.append(h('h4', {}, g), ...list.map((c) => h('div', { class: 'line' }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))))))));
     left.append(prices);
     const gal = (a.gallery || []).filter((u) => H.safeUrl(u));
     if (a.door === 'Fitness' && a.status === 'approved') left.append(await classesWall(a.id));
-    if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u) => H.mediaEl(u, 'Work by ' + a.display_name)))));
-    if (rs.length) left.append(h('div', { class: 'glass card' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
+    if (gal.length) left.append(h('div', {}, h('h3', {}, 'Our work'), h('div', { class: 'gal' }, gal.map((u, i) => H.mediaTile(u, gal, i, 'Work by ' + a.display_name)))));
+    if (rs.length) left.append(h('div', { class: 'glass card clear' }, h('h3', {}, 'What clients say'), rs.filter((x) => x.review).map((x) => h('p', {}, h('span', { class: 'star' }, H.stars(x.rating)), ' ', x.review, h('span', { class: 'mute' }, ' ' + x.first_name)))));
     const right = h('div', { class: 'col' });
     right.append(await H.bookingBox(a, items, svc));
     v.append(h('div', { class: 'cols' }, left, right));
@@ -276,13 +404,16 @@
     const isSign = mode !== 'login';
     const name = h('input', { autocomplete: 'name' }), phone = h('input', { inputmode: 'tel', autocomplete: 'tel' }), email = h('input', { type: 'email', autocomplete: 'email' }), pass = h('input', { type: 'password', autocomplete: isSign ? 'new-password' : 'current-password' });
     const out = h('div');
+    let guess = ''; try { guess = ['Africa/Lagos'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'Nigeria' : ''; } catch (e) { guess = ''; }
+    const country = h('select', {}, h('option', { value: '' }, 'Choose your country'), ...H.COUNTRIES.map((x) => h('option', { value: x, selected: x === guess }, x)));
     const submit = async () => {
       out.replaceChildren();
+      if (isSign && role !== 'artisan' && !country.value) return out.append(H.note('err', 'Please choose the country you live in.'));
       if (!email.value.includes('@') || pass.value.length < 8) return out.append(H.note('err', 'Please enter your email and a password of at least 8 characters.'));
       if (isSign && (!name.value.trim() || !phone.value.trim())) return out.append(H.note('err', 'Please add your name and phone number.'));
       btn.disabled = true;
       const r = isSign
-        ? await H.sb.auth.signUp({ email: email.value.trim(), password: pass.value, options: { data: { full_name: name.value.trim(), phone: phone.value.trim(), role: role === 'artisan' ? 'artisan' : 'member' } } })
+        ? await H.sb.auth.signUp({ email: email.value.trim(), password: pass.value, options: { data: { full_name: name.value.trim(), phone: phone.value.trim(), role: role === 'artisan' ? 'artisan' : 'member', country: role === 'artisan' ? 'Nigeria' : country.value } } })
         : await H.sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
       btn.disabled = false;
       if (r.error) return out.append(H.note('err', H.authMsg(r.error)));
@@ -293,6 +424,7 @@
     return h('div', { class: 'glass form' },
       h('h3', {}, mode === 'login' ? 'Welcome back' : role === 'artisan' ? 'Create your provider account' : 'Create your free member account'),
       isSign ? H.field('Full name', name) : null, isSign ? H.field('Phone number', phone) : null,
+      (isSign && role !== 'artisan') ? H.field('Country you live in', country, 'Your prices depend on your country and its time zone. This cannot be changed later.') : null,
       H.field('Email', email), H.field('Password', pass), btn, out,
       mode === 'login'
         ? h('div', {}, h('p', { class: 'mute' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')))
@@ -334,9 +466,9 @@
   /* ---------- public classes ---------- */
   const when = (iso) => H.fmtSlot(iso);
   // the wall of classes on the Fitness door
-  async function classesWall(onlyArtisan) {
-    const box = h('section', { class: 'glass card' }, h('h3', {}, (onlyArtisan ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(+(H.state.settings.class_price || 1500))),
-      h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are Lagos time.'));
+  async function classesWall(onlyArtisan, onlyIds) {
+    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan || onlyIds ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(H.classPrice(+(H.state.settings.class_price || 1500)))),
+      h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are shown in your time zone.'));
     const out = h('div');
     const list = await H.sb.rpc('list_classes');
     let mine = {};
@@ -345,8 +477,8 @@
       (m.data || []).forEach((x) => (mine[x.class_id] = x.status));
     }
     if (list.error) box.append(H.note('err', 'We could not load the classes. ' + H.errText(list.error)));
-    else if (!(list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
-    (list.data || []).filter((c) => !onlyArtisan || c.artisan_id === onlyArtisan).forEach((c) => {
+    else if (!(list.data || []).filter((c) => (!onlyArtisan || c.artisan_id === onlyArtisan) && (!onlyIds || onlyIds.includes(c.artisan_id))).length) box.append(h('p', { class: 'mute' }, 'No classes are listed yet. The first ones will appear here.'));
+    (list.data || []).filter((c) => (!onlyArtisan || c.artisan_id === onlyArtisan) && (!onlyIds || onlyIds.includes(c.artisan_id))).forEach((c) => {
       const left = c.capacity - c.taken;
       const row = h('div', { class: 'glass card bk' }, h('h4', {}, c.title), h('p', {}, when(c.start_at) + ' \u00B7 ' + c.duration_min + ' min'),
         h('p', { class: 'mute' }, 'With ' + c.trainer_name + (c.notes ? ' \u00B7 ' + c.notes : '')), h('p', { class: 'mute' }, left > 0 ? left + ' of ' + c.capacity + ' places left' : 'Class full'));
@@ -359,8 +491,10 @@
         const r = await H.sb.rpc('join_class', { p_class: c.id });
         if (r.error) { ev.target.disabled = false; return out.append(H.note('err', H.errText(r.error))); }
         const x = Array.isArray(r.data) ? r.data[0] : r.data;
-        H.payGroup(x.group_id, x.total, (ok) => { ev.target.disabled = false; if (ok) H.route(); });
-      } }, 'Join for ' + H.money(c.price)));
+        // the seat price is set on the server, so clients abroad pay the dollar class price
+        const sp = await H.sb.from('class_bookings').select('price').eq('id', x.group_id).maybeSingle();
+        H.payExact(x.group_id, (sp.data && sp.data.price) || x.total, (ok) => { ev.target.disabled = false; if (ok) H.route(); });
+      } }, 'Join for ' + H.money(H.classPrice(c.price))));
       box.append(row);
     });
     box.append(out);
@@ -402,7 +536,7 @@
   async function trainerClasses(v, art) {
     v.append(h('h3', {}, 'My public classes'));
     if (art.status !== 'approved') return v.append(h('p', { class: 'mute' }, 'You can list classes once your page is approved.'));
-    const title = h('input', { placeholder: 'For example HIIT, Yoga, Abs' }), day = h('input', { type: 'date' }), time = h('input', { type: 'time', value: '18:00' });
+    const title = h('input', { placeholder: 'For example HIIT, Yoga, Abs', value: art.community ? art.community + ' class' : '' }), day = h('input', { type: 'date' }), time = h('input', { type: 'time', value: '18:00' });
     const dur = h('select', {}, ...[45, 60, 90].map((n) => h('option', { value: n, selected: n === 60 }, n + ' minutes')));
     const cap = h('input', { type: 'number', min: '2', max: '100', value: '15' }), notes = h('input', { placeholder: 'Short note, for example bring a mat' });
     const out = h('div'), listBox = h('div');
@@ -418,13 +552,17 @@
       out.append(H.note('ok', 'Class listed. Registered clients will get an email about it.'));
       title.value = ''; drawList();
     } }, 'List this class');
-    v.append(h('div', { class: 'glass card' }, h('p', { class: 'mute' }, 'Clients pay ' + H.money(+(H.state.settings.class_price || 1500)) + ' each. Times are Lagos time.'), H.field('Class name', title), H.field('Day', day), H.field('Time', time), H.field('Length', dur), H.field('Most people', cap), H.field('Note', notes), go, out), listBox);
+    v.append(h('div', { class: 'glass card' }, h('p', { class: 'mute' }, H.role() === 'admin' ? 'Clients pay ' + H.money(+(H.state.settings.class_price || 1500)) + ' each. Times are Lagos time.' : 'Times are Lagos time.'), H.field('Class name', title), H.field('Day', day), H.field('Time', time), H.field('Length', dur), H.field('Most people', cap), H.field('Note', notes), go, out), listBox);
     async function drawList() {
       listBox.replaceChildren();
       const r = await H.sb.from('classes').select('*, class_bookings(status)').eq('artisan_id', art.id).order('start_at', { ascending: false }).limit(12);
       (r.data || []).forEach((c) => {
         const paid = (c.class_bookings || []).filter((x) => x.status === 'paid').length;
         const card = h('div', { class: 'glass card bk' }, h('h4', {}, c.title + ' \u00B7 ' + when(c.start_at)), h('p', { class: 'mute' }, paid + ' joined \u00B7 ' + c.status));
+        if (paid) {
+          const names = h('p', { class: 'mute' }, 'Loading the list of members...'); card.append(names);
+          H.sb.rpc('class_members', { p_class: c.id }).then((m) => { names.textContent = m.error ? '' : 'Members. ' + (m.data || []).map((x) => x.full_name || 'Member').join(', '); });
+        }
         if (c.status === 'scheduled') {
           card.append(h('a', { class: 'btn small', href: '#/class/' + c.id }, 'Open class room'), ' ');
           if (new Date(c.start_at) <= new Date()) card.append(h('button', { class: 'btn small', onclick: async () => { const x = await H.sb.rpc('finish_class', { p_class: c.id }); if (x.error) H.toast(H.errText(x.error)); else { H.toast('Class closed. Your wallet is updated.'); H.route(); } } }, 'Class done, pay me'), ' ');
@@ -446,8 +584,40 @@
     ['q6', 'Are you pregnant, or did you give birth in the last 6 months?'],
     ['q7', 'Is there any other reason you should not exercise?'],
   ];
+  // the Notifications page, opened from the bell. Big clear cards so every message is easy to read.
+  P.notifications = async () => {
+    const v = H.$('#view');
+    if (!H.state.mine) { v.append(h('div', { class: 'glass card' }, h('p', {}, 'Notifications are for trainers and stylists.'))); return; }
+    v.append(h('a', { href: '#/me', class: 'back' }, '\u2039 My account'), h('h2', {}, 'Notifications'));
+    const box = h('div', {}); v.append(box);
+    const items = await H.bellLoad();
+    const seen = H.bellSeen();
+    if (!items.length) box.append(h('div', { class: 'glass card' }, h('p', {}, 'Nothing new yet. You will see new booking requests, payments and sessions about to start here.')));
+    items.forEach((x) => box.append(h('div', { class: 'glass card notifcard' + (seen.includes(x.id) ? '' : ' fresh') },
+      h('h3', {}, x.title), h('p', { class: 'notiftext' }, x.text), h('p', { class: 'mute' }, x.when),
+      h('a', { class: 'btn small', href: '#/me' }, 'Open My account'))));
+    H.bellMarkSeen(items.map((x) => x.id));
+    if (H.bellDraw) H.bellDraw();
+  };
+
+  // refund, delivery and contact page, shown in the footer (card rules ask for this)
+  P.policy = () => {
+    const v = view();
+    const email = 'seguna670@gmail.com';
+    const sec = (title, ...lines) => h('div', { class: 'glass card' }, h('h3', {}, title), ...lines.map((t) => h('p', {}, t)));
+    v.append(h('h2', {}, 'Hun\u1ECDl\u00E1 policies and contact'),
+      sec('Who we are', 'Hun\u1ECDl\u00E1 is an online marketplace in Lagos, Nigeria. We connect clients with independent fitness trainers and home service providers such as hair stylists. The trainer or stylist delivers the service. Hun\u1ECDl\u00E1 runs the booking and payment.'),
+      sec('What you can book', 'Online personal training by video call, group fitness classes, and other home services as they open. There are no physical goods to deliver.'),
+      sec('How booking and payment work', '1. You send a booking request to a trainer.', '2. The trainer must accept it first. You are not charged before the trainer accepts.', '3. After the trainer accepts, you pay online from My account. Payments are made by card or bank transfer through Paystack. Hun\u1ECDl\u00E1 does not see or store your card details.', '4. Your session happens at the booked time. For online sessions, you join the session room on this site, which opens a video call.'),
+      sec('Delivery', 'Online sessions are delivered by video call at the time you booked. Home services are delivered at the address you give when you book. You will see your booking and the session room under My account.'),
+      sec('Refunds and cancellations', 'If the trainer declines your request or does not accept it in time, you pay nothing.', 'After you pay, there are no refunds. Clients must be available at the times they book. A session that a client misses is still paid to the trainer.', 'If the trainer does not join the session, you are refunded.', 'If a class is cancelled by Hun\u1ECDl\u00E1 or the trainer, you are refunded.', 'Refunds, when they apply, go back to the card or bank account you paid with, through Paystack. Your bank may need some days to show it.'),
+      sec('Contact and customer service', 'Questions or problems, please email ' + email + '. Please include the name on your booking and the date of the session so we can help you quickly.'),
+      sec('Your data', 'We only collect what we need to run your booking, such as your name, phone number, email and the health form you choose to fill in. Your trainer sees your health form only after you book with them. We do not sell your data.'));
+  };
+
   P.health = async () => {
-    const v = view(), st = H.state;
+    const v0 = view(), st = H.state;
+    const v = h('div', { class: 'hf' }); v0.append(v);
     if (!st.user) return H.go('#/login');
     v.append(h('h2', {}, 'Your quick health form'),
       h('p', { class: 'mute' }, 'Your trainer sees this only after you book with them. It helps them keep you safe. You can change or delete it any time.'));
@@ -472,7 +642,11 @@
       const x = await H.sb.from('health_forms').upsert({ member_id: st.user.id, answers: { ...ans, injuries: injuries.value.trim(), goals: goals.value.trim() }, emergency_name: en.value.trim(), emergency_phone: ep.value.trim(), consent: true, updated_at: new Date().toISOString() });
       save.disabled = false;
       if (x.error) return out.append(H.note('err', H.errText(x.error)));
-      out.append(H.note('ok', 'Saved. You can book now.'));
+      out.append(H.note('ok', 'Saved. Opening the trainers...'));
+      let back = ''; try { back = sessionStorage.getItem('hunola_back') || ''; sessionStorage.removeItem('hunola_back'); } catch (x) { /* ignore */ }
+      // after the form, a client lands on the list of trainers
+      if (!back || back === '#/health' || back === '#/fitness/personal') back = '#/fitness/trainers';
+      setTimeout(() => H.go(back), 600);
     } }, 'Save my health form');
     v.append(...rows, H.field('Injuries or health notes your trainer should know', injuries), H.field('Your goals', goals),
       H.field('Emergency contact name', en), H.field('Emergency contact phone', ep),
@@ -503,25 +677,95 @@
   }
 
   /* ---------- live session room ---------- */
+  // the notice every client sees about missed sessions
+  H.noShowNote = () => document.createDocumentFragment();   // the no show line was removed at the owner's request
+  const clock = (ms) => {
+    const t = Math.max(0, Math.floor(ms / 1000)), p = (n) => String(n).padStart(2, '0');
+    return p(Math.floor(t / 3600)) + ':' + p(Math.floor((t % 3600) / 60)) + ':' + p(t % 60);
+  };
+  const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' }) : '');
+  function rateBox(b, after) {
+    let rate = 5; const rev = h('input', { placeholder: 'How was it? (optional)' }), out = h('div');
+    const starsRow = h('div', { class: 'starpick' });
+    const drawStars = () => { starsRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: n <= rate ? 'on' : '', onclick: () => { rate = n; drawStars(); } }, '\u2605'))); };
+    drawStars();
+    return h('div', { class: 'confirm' }, h('p', { class: 'mute' }, 'Rate your session.'), starsRow, rev,
+      h('button', { class: 'btn small', onclick: async () => {
+        const r = await H.sb.rpc('rate_session', { p_id: b.id, p_rating: rate, p_review: rev.value });
+        if (r.error) return out.append(H.note('err', H.errText(r.error)));
+        H.toast('Thank you for your feedback.'); after();
+      } }, 'Send rating'), out);
+  }
   P.room = async (id) => {
     const v = view(), st = H.state;
+    if (H._roomTimer) { clearInterval(H._roomTimer); H._roomTimer = null; }
     if (!st.user) return H.go('#/login');
-    const r = await H.sb.from('bookings').select('*').eq('id', id).maybeSingle();
-    if (!r.data) return v.append(H.note('err', 'We could not find that session.'), h('a', { class: 'btn', href: '#/me' }, 'My account'));
-    const b = r.data;
-    const start = new Date(b.slot_start).getTime(), end = start + (b.duration_min || 60) * 60000, now = Date.now();
+    const load = async () => (await H.sb.from('bookings').select('*').eq('id', id).maybeSingle()).data;
+    let b = await load();
+    if (!b) return v.append(H.note('err', 'We could not find that session.'), h('a', { class: 'btn', href: '#/me' }, 'My account'));
     const isTrainer = !!(st.mine && b.artisan_id === st.mine.id);
-    v.append(h('h2', {}, 'Live session room'), h('div', { class: 'glass card' },
-      h('h3', {}, b.service_name), h('p', {}, H.fmtSlot(b.slot_start) + ' \u00B7 ' + (isTrainer ? b.customer_name : 'with ' + b.artisan_name)),
-      h('p', { class: 'mute' }, 'Your video call opens in a new tab. Allow the camera and microphone when your phone or computer asks. Use headphones if you can, and find a clear space.')));
+    const start = new Date(b.slot_start).getTime(), end = start + (b.duration_min || 60) * 60000;
+    v.append(h('h2', {}, 'Live session room'));
+    const head = h('div', { class: 'glass card' }, h('h3', {}, b.service_name), h('p', {}, H.fmtSlot(b.slot_start) + ' \u00B7 ' + (isTrainer ? b.customer_name : 'with ' + b.artisan_name)));
+    v.append(head);
     if (!['paid', 'done_pending', 'done'].includes(b.status)) return v.append(H.note('err', 'This session has not been paid for yet.'));
-    if (now < start - 15 * 60000) return v.append(H.note('ok', 'The room opens 15 minutes before the session, at ' + H.fmtSlot(new Date(start - 15 * 60000).toISOString()) + '.'));
-    if (now > end + 30 * 60000) return v.append(H.note('err', 'This session is over.'));
+    const timer = h('div', { style: 'font-size:46px;font-weight:700;letter-spacing:2px;color:#fff;margin:6px 0' }, '00:00:00');
+    const label = h('p', { class: 'mute' }), who = h('p', {}), actions = h('div', { class: 'row' }), msg = h('div');
+    head.append(label, timer, who, actions, msg);
     const room = 'Hunola' + String(b.id).replace(/-/g, '');
     const name = encodeURIComponent((isTrainer ? 'Coach ' + b.artisan_name : b.customer_name) || 'Guest');
     const link = 'https://meet.jit.si/' + room + '#userInfo.displayName=%22' + name + '%22&config.prejoinPageEnabled=true';
-    v.append(h('a', { class: 'btn big', href: link, target: '_blank', rel: 'noopener' }, 'Join the live session now'),
-      h('p', { class: 'mute' }, 'This link is private to you and your ' + (isTrainer ? 'client' : 'trainer') + '. Do not share it.'));
+    let settled = false, busy = false;
+    const showWho = () => {
+      const mine = isTrainer ? b.trainer_in : b.client_in, other = isTrainer ? b.client_in : b.trainer_in, otherName = isTrainer ? 'Your client' : 'Your trainer';
+      who.textContent = (mine ? 'You joined at ' + hm(mine) + '. ' : 'You have not joined yet. ') + (other ? otherName + ' joined at ' + hm(other) + '.' : otherName + ' has not joined yet.');
+    };
+    const result = (code) => {
+      actions.replaceChildren(); msg.replaceChildren();
+      if (code === 'done') {
+        msg.append(H.note('ok', isTrainer ? 'Session done. Your earnings are now in your wallet.' : 'Session done. Your trainer has been paid into their wallet. Thank you for training with Hun\u1ECDl\u00E1.'));
+      } else if (code === 'client_absent') {
+        msg.append(H.note(isTrainer ? 'ok' : 'err', isTrainer ? 'Your client did not join. The session is recorded as done and you are paid into your wallet.' : 'You did not join this session. There are no refunds for missed sessions, and your trainer has been paid.'));
+      } else if (code === 'trainer_absent') {
+        msg.append(H.note('err', isTrainer ? 'You did not join this session. Please contact the Hun\u1ECDl\u00E1 team.' : 'Your trainer did not join. The Hun\u1ECDl\u00E1 team has been told and will contact you. You will not lose your money.'));
+      }
+      if (!isTrainer && (code === 'done') && !b.rating) msg.append(rateBox(b, async () => { b = await load(); result('done'); }));
+      timer.textContent = '00:00:00'; label.textContent = 'This session is over.';
+    };
+    const settle = async (early) => {
+      if (busy) return; busy = true;
+      const r = await H.sb.rpc('settle_session', { p_id: b.id, p_early: !!early });
+      busy = false;
+      if (r.error) { msg.replaceChildren(H.note('err', H.errText(r.error))); return null; }
+      settled = true; b = await load() || b; result(r.data); return r.data;
+    };
+    const joinBtn = h('button', { class: 'btn big', onclick: () => {
+      window.open(link, '_blank', 'noopener');
+      H.sb.rpc('room_checkin', { p_id: b.id }).then(async (r) => { if (r.error) H.toast(H.errText(r.error)); b = await load() || b; showWho(); });
+    } }, 'Join the live session now');
+    const earlyBtn = h('button', { class: 'btn ghost small', onclick: async () => { if (confirm('End the session now? You will be paid into your wallet.')) await settle(true); } }, 'End session early');
+    const excuseBtn = h('button', { class: 'btn ghost small', onclick: async () => {
+      if (!confirm('Use this only if your client told you in time that they cannot come. You will not be paid for this session and the team will help to move it. Continue?')) return;
+      const r = await H.sb.rpc('excuse_booking', { p_id: b.id }); if (r.error) return H.toast(H.errText(r.error));
+      b = await load() || b; draw();
+    } }, 'Client told me they cannot come');
+    const draw = () => {
+      const now = Date.now();
+      if (b.status === 'done') { if (!settled) { settled = true; result(b.no_show === 'client' ? 'client_absent' : 'done'); } return; }
+      if (b.excused) { label.textContent = 'This session was moved by agreement.'; timer.textContent = ''; actions.replaceChildren(); msg.replaceChildren(H.note('ok', 'The Hun\u1ECDl\u00E1 team will help to find a new time for this session.')); return; }
+      showWho();
+      if (now < start - 15 * 60000) { label.textContent = 'The room opens in'; timer.textContent = clock(start - 15 * 60000 - now); actions.replaceChildren(...(isTrainer ? [excuseBtn] : [])); }
+      else if (now < start) { label.textContent = 'The session starts in'; timer.textContent = clock(start - now); actions.replaceChildren(joinBtn, ...(isTrainer ? [excuseBtn] : [])); }
+      else if (now < end) { label.textContent = 'Time left in your session'; timer.textContent = clock(end - now); actions.replaceChildren(joinBtn, ...(isTrainer && b.trainer_in && b.client_in ? [earlyBtn] : [])); }
+      else if (!settled) { label.textContent = 'The session time is over'; timer.textContent = '00:00:00'; settle(false); }
+    };
+    draw();
+    v.append(h('div', { class: 'glass card' }, h('h4', {}, 'How this works'),
+      h('p', { class: 'mute' }, 'Press Join when the room opens, 15 minutes before the session. Your video call opens in a new tab. Keep this page open, it shows the countdown and records that you joined. Allow the camera and microphone when your phone or computer asks. Use headphones if you can.'),
+      h('p', { class: 'mute' }, 'When the hour ends, the session is recorded as done and the trainer is paid into their wallet. This link is private to you and your ' + (isTrainer ? 'client' : 'trainer') + '. Do not share it.')));
+    if (!isTrainer) v.append(H.noShowNote());
+    H._roomTimer = setInterval(() => { if (!document.body.contains(head)) { clearInterval(H._roomTimer); H._roomTimer = null; return; } draw(); }, 1000);
+    const poll = setInterval(async () => { if (!document.body.contains(head)) return clearInterval(poll); const nb = await load(); if (nb) { b = nb; showWho(); } }, 10000);
   };
 
   P.preview = (which) => {
@@ -544,15 +788,44 @@
   };
 
   /* ---------- My account ---------- */
+  // a short link that opens a provider by name, used by QR codes, for example #/go/FAT_HUNTER
+  P.go = async function (handle) {
+    const v = view();
+    const r = await H.sb.from('artisans').select('id').eq('status', 'approved').ilike('display_name', handle).limit(1);
+    if (r.data && r.data.length) return H.go('#/pro/' + r.data[0].id);
+    v.append(H.note('err', 'We could not find that page. Please check the link.'), h('a', { class: 'btn', href: '#/' }, 'Go home'));
+  };
+
+  // My trainer. The client sees who they pay, and can change trainer.
+  async function myTrainer(v) {
+    const r = await H.sb.from('trainer_pins').select('*, artisans(id, display_name)').eq('member_id', H.state.user.id).is('ended_at', null).maybeSingle();
+    if (r.error || !r.data) return;
+    const p = r.data, a = p.artisans || {};
+    const bk = await H.sb.from('bookings').select('group_id, slot_start, paid_at').eq('member_id', H.state.user.id).eq('artisan_id', p.artisan_id).in('status', ['paid', 'done_pending', 'done']).neq('mode', 'class');
+    const mine = (bk.data || []).filter((b) => b.paid_at && new Date(b.paid_at).getTime() >= new Date(p.started_at).getTime() - 60000);
+    const weeks = new Set(mine.map((b) => b.group_id)).size;
+    const ends = new Date(new Date(p.started_at).getTime() + 28 * 86400000);
+    v.append(h('div', { class: 'glass card' }, h('h3', {}, 'My trainer'),
+      h('div', { class: 'line' }, h('span', {}, 'You are training with'), h('b', {}, a.display_name || '')),
+      h('div', { class: 'line' }, h('span', {}, 'Started'), h('b', {}, H.fmtDate(p.started_at))),
+      h('div', { class: 'line' }, h('span', {}, 'Weeks paid in your 4 week plan'), h('b', {}, Math.min(weeks, 4) + ' of 4')),
+      h('div', { class: 'line' }, h('span', {}, 'Plan ends'), h('b', {}, H.fmtDate(ends.toISOString()))),
+      h('p', { class: 'mute' }, 'Your payments go to this trainer.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/pro/' + p.artisan_id }, 'Book more sessions'))));
+  }
+
   P.me = async function () {
     const v = view(), st = H.state;
     if (!st.user) return H.go('#/login');
     v.append(h('h2', {}, 'My account'), h('p', { class: 'mute' }, (st.profile.full_name || st.user.email) + ' \u00B7 ' + st.profile.role));
     const role = H.role();
+    if (role === 'member') v.append(H.noShowNote());
+    if (H.alertsCard) v.append(H.alertsCard());
     if (role === 'admin') {
-      v.append(h('p', {}, h('a', { class: 'btn', href: '#/admin' }, 'Open admin')));
+      v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/admin' }, 'Open admin'), h('a', { class: 'btn ghost', href: '#/fitness/personal' }, 'Book a trainer'), h('a', { class: 'btn ghost', href: '#/door/Stylist/book' }, 'Book a stylist')));
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
+    await myTrainer(v);
     await memberBookings(v);
     await myClasses(v);
     const pw = h('div');
@@ -584,7 +857,7 @@
         if (unpaid.length) {
           const out = h('div');
           card.append(h('div', { class: 'row' },
-            h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(total + H.payFee(total)) + ' now (includes ' + H.money(H.payFee(total)) + ' processing fee)'),
+            h('button', { class: 'btn small', onclick: () => H.payGroup(first.group_id, total, (ok) => ok && draw()) }, 'Pay ' + H.money(H.payTotal(total)) + ' now'),
             h('button', { class: 'btn ghost small', onclick: async () => { for (const b of unpaid) { const x = await H.sb.rpc('cancel_booking', { p_id: b.id }); if (x.error) return out.append(H.note('err', H.errText(x.error))); } draw(); } }, 'Cancel unpaid')),
             h('p', { class: 'mute' }, first.accepted_at ? 'Your time is held for ' + ((H.state.settings && H.state.settings.pay_minutes) || 60) + ' minutes after ' + first.artisan_name + ' accepted.' : 'Unpaid times are held for 30 minutes.'), out);
         }
@@ -637,6 +910,7 @@
             const r = await H.sb.rpc('rebook_booking', { p_group: b.group_id, p_artisan: x.id });
             if (r.error) return out.append(H.note('err', H.errText(r.error)));
             const row = Array.isArray(r.data) ? r.data[0] : r.data;
+            await H.sb.rpc('copy_booking_programmes', { p_from: b.group_id, p_to: row.group_id });
             H.callFn({ kind: 'booking_requested', group_id: row.group_id });
             H.toast('Request sent to ' + x.display_name + '.');
             after();
@@ -668,7 +942,26 @@
       } }, 'Session done, confirm and rate'), out);
   }
 
+  // the client's programme type is saved at the start of the booking note
+  function progOf(notes) {
+    const m = /^Programme type, ([^.]+)\.\s*(.*)$/s.exec(notes || '');
+    return m ? { prog: m[1], rest: m[2] } : { prog: '', rest: notes || '' };
+  }
+
   /* ---------- provider home ---------- */
+  // The trainer's own clients. Built from paid bookings, so only people who paid are listed.
+  async function myClients(v, a) {
+    const r = await H.sb.from('bookings').select('member_id, customer_name, customer_phone, slot_start, status, artisan_amount').eq('artisan_id', a.id).in('status', ['paid', 'done_pending', 'done']).order('slot_start', { ascending: false });
+    if (r.error || !r.data.length) return;
+    const now = Date.now(), by = {};
+    r.data.forEach((b) => { const c = (by[b.member_id] = by[b.member_id] || { name: b.customer_name, phone: b.customer_phone, done: 0, upcoming: 0, next: null, last: null, earned: 0 }); c.earned += b.artisan_amount || 0; const t = new Date(b.slot_start).getTime(); if (t > now) { c.upcoming++; if (!c.next || t < new Date(c.next).getTime()) c.next = b.slot_start; } else { c.done++; if (!c.last) c.last = b.slot_start; } });
+    const list = Object.values(by).sort((x, y) => (y.upcoming - x.upcoming) || String(y.last).localeCompare(String(x.last)));
+    const card = h('div', { class: 'glass card' }, h('h3', {}, 'My clients (' + list.length + ')'), h('p', { class: 'mute' }, 'People who have paid to train with you.'));
+    list.forEach((c) => card.append(h('div', { class: 'line' }, h('span', {}, h('b', {}, c.name), ' ', h('span', { class: 'mute' }, c.phone)),
+      h('span', { class: 'mute' }, c.upcoming ? 'Next ' + H.fmtSlot(c.next) : c.last ? 'Last ' + H.fmtSlot(c.last) : ''), h('b', {}, c.done + ' done, ' + c.upcoming + ' coming'))));
+    v.append(card);
+  }
+
   async function providerHome(v) {
     const st = H.state;
     if (!st.mine) {
@@ -689,9 +982,13 @@
     const w = await H.sb.from('wallet_entries').select('*').eq('artisan_id', a.id).order('created_at', { ascending: false });
     const bal = (w.data || []).reduce((s, x) => s + x.amount, 0);
     const wal = h('div', { class: 'glass card wallet' }, h('h3', {}, 'My wallet'), h('div', { class: 'bal' }, H.money(bal)),
-      h('p', { class: 'mute' }, 'Earnings are added when your client confirms the session. Money is paid out every weekend.'));
+      h('p', { class: 'mute' }, 'Earnings are added when your session ends. Money is paid out every Saturday.'));
+    const held = await H.sb.from('bookings').select('artisan_amount').eq('artisan_id', a.id).in('status', ['paid', 'done_pending']);
+    const heldAmt = (held.data || []).reduce((x, y) => x + (y.artisan_amount || 0), 0);
+    if (heldAmt > 0) wal.append(h('p', { class: 'mute' }, 'Paid by clients, waiting for the sessions to finish ' + H.money(heldAmt)));
     (w.data || []).slice(0, 12).forEach((x) => wal.append(h('div', { class: 'line' }, h('span', {}, x.kind === 'payout' ? 'Paid out' : x.note || 'Session'), h('span', { class: 'mute' }, H.fmtDate(x.created_at)), h('b', { class: x.amount < 0 ? 'neg' : '' }, (x.amount < 0 ? '-' : '+') + H.money(Math.abs(x.amount))))));
     v.append(wal);
+    await myClients(v, a);
     if (art.door === 'Fitness') await trainerClasses(v, art);
     // booking requests waiting for my answer
     {
@@ -715,9 +1012,9 @@
           };
           reqBox.append(h('div', { class: 'glass card bk' }, h('h4', {}, f.service_name),
             h('p', {}, f.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + f.customer_phone }, f.customer_phone)),
-            ...g.map((b) => h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start)), h('b', {}, 'You earn ' + H.money(b.artisan_amount)))),
+            ...g.map((b) => h('div', { class: 'line' }, h('span', {}, H.fmtSlot(b.slot_start) + (b.programme ? ' \u00B7 ' + b.programme : '')), (a.door === 'Fitness' && H.role() !== 'admin') ? null : h('b', {}, 'You earn ' + H.money(b.artisan_amount)))),
             f.mode === 'home' ? h('p', { class: 'mute' }, f.area) : h('p', { class: 'mute' }, 'Online session'),
-            f.notes ? h('p', { class: 'mute' }, 'Note ' + f.notes) : null,
+            progOf(f.notes).rest ? h('p', { class: 'mute' }, 'Note ' + progOf(f.notes).rest) : null,
             h('p', { class: 'mute' }, 'The client pays only after you accept.'),
             h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => answer(true) }, 'Accept'), h('button', { class: 'btn ghost small', onclick: () => answer(false) }, 'Decline')),
             H.field('Note to the client (optional). Say if you can reach their location, or why you cannot.', why), out3));
@@ -726,27 +1023,38 @@
       await drawReq();
     }
     // my sessions
-    const box = h('div'); v.append(h('h3', {}, 'My clients and sessions'), box);
+    const box = h('div'); v.append(h('h3', {}, a.door === 'Fitness' ? 'My clients and training schedule' : 'My clients and sessions'), box);
     const draw = async () => {
       box.replaceChildren();
       const r = await H.sb.from('bookings').select('*').eq('artisan_id', a.id).not('status', 'in', '(cancelled,awaiting_payment,requested,declined,expired)').order('slot_start');
       if (r.error) return box.append(H.note('err', H.errText(r.error)));
       if (!r.data.length) return box.append(h('p', { class: 'mute' }, 'No paid sessions yet.'));
-      r.data.forEach((b) => {
+      const nowMs = Date.now();
+      const upcoming = r.data.filter((b) => new Date(b.slot_start).getTime() >= nowMs - 2 * 3600000);
+      const earlier = r.data.filter((b) => new Date(b.slot_start).getTime() < nowMs - 2 * 3600000).reverse();
+      const hideMoney = a.door === 'Fitness' && H.role() !== 'admin';   // Fitness trainers see their wallet only, not prices
+      const drawOne = (b) => {
+        const pn = progOf(b.notes);
+        if (b.programme) pn.prog = b.programme;
         const card = h('div', { class: 'glass card bk' }, h('h4', {}, H.fmtSlot(b.slot_start) + ' \u00B7 ' + b.service_name),
           h('p', {}, b.customer_name + ' \u00B7 ', h('a', { href: 'tel:' + b.customer_phone }, b.customer_phone)),
+          pn.prog ? h('p', {}, 'Programme ' + pn.prog) : null,
           b.mode === 'home' ? h('p', { class: 'mute' }, b.area + ' ') : h('p', { class: 'mute' }, 'Online session'),
           b.lat ? h('a', { href: 'https://www.google.com/maps?q=' + b.lat + ',' + b.lng, target: '_blank', rel: 'noopener' }, 'Open map pin') : null,
-          b.notes ? h('p', { class: 'mute' }, 'Note ' + b.notes) : null,
-          h('div', { class: 'line' }, h('span', { class: 'status s-' + b.status }, label(b.status)), h('b', {}, 'You earn ' + H.money(b.artisan_amount))));
+          pn.rest ? h('p', { class: 'mute' }, 'Note ' + pn.rest) : null,
+          h('div', { class: 'line' }, h('span', { class: 'status s-' + b.status }, label(b.status)), hideMoney ? null : h('b', {}, 'You earn ' + H.money(b.artisan_amount))));
         if (b.mode === 'online') card.append(h('a', { class: 'btn small', href: '#/room/' + b.id }, 'Open live session room'), ' ');
         if (a.door === 'Fitness') card.append(healthPeek(b.member_id), ' ');
         if (b.status === 'paid') card.append(h('button', { class: 'btn small', onclick: async () => { const x = await H.sb.rpc('artisan_mark_done', { p_id: b.id }); if (x.error) H.toast(H.errText(x.error)); else draw(); } }, 'Mark session done'));
         box.append(card);
-      });
+      };
+      if (upcoming.length) box.append(h('h4', {}, 'Coming up, in order of time'));
+      upcoming.forEach(drawOne);
+      if (earlier.length) box.append(h('h4', {}, 'Earlier sessions'));
+      earlier.forEach(drawOne);
     };
     await draw();
-    v.append(h('h3', {}, 'Edit my page'));
+    v.append(h('h3', {}, 'My profile'));
     v.append(await H.editor(art, { onSaved: () => { H.route(); } }));
   }
 })();
