@@ -6,7 +6,7 @@
   H.pages.admin = async function () {
     const v = H.$('#view');
     if (H.role() !== 'admin') return v.append(H.note('err', 'This page is for the Hun\u1ECDl\u00E1 team.'));
-    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['members', 'Members'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['money', 'Commission and marketing'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
+    const tabs = [['approvals', 'Approvals'], ['providers', 'All providers'], ['new', 'Create a profile'], ['prices', 'Price list'], ['members', 'Members'], ['subs', 'Subscribers'], ['signups', 'New sign ups'], ['bookings', 'Bookings'], ['livelinks', 'Live links'], ['classes', 'Group classes'], ['money', 'Commission and marketing'], ['wallets', 'Wallets and payouts'], ['payments', 'Payments'], ['report', 'Weekly report'], ['settings', 'Settings'], ['waitlist', 'Coming soon list'], ['links', 'Links']];
     const bar = h('div', { class: 'chips' }), body = h('div');
     const draw = async () => {
       bar.replaceChildren(...tabs.map(([k, n]) => h('button', { class: 'chip' + (k === tab ? ' on' : ''), onclick: () => { tab = k; draw(); } }, n)));
@@ -99,6 +99,11 @@
     const r = await H.sb.from('catalog').select('*').order('door').order('sort');
     const w = h('div');
     w.append(h('p', { class: 'mute' }, 'Changing a price here changes it for every provider. Leave a price empty to show "Price coming soon" and stop bookings for that service.'));
+    {
+      const cp = h('input', { type: 'number', min: '0', value: H.state.settings.class_price || 1500 });
+      w.append(h('div', { class: 'glass card prow' }, h('div', {}, h('b', {}, 'Group class, per person'), h('div', { class: 'mute' }, 'Fitness \u00B7 Public group classes, online. Used for every new class.')), cp,
+        h('button', { class: 'btn small', onclick: async () => { const x = await H.sb.from('settings').upsert([{ key: 'class_price', value: String(Math.round(+cp.value)) }]); if (x.error) return H.toast(H.errText(x.error)); await H.loadBasics(); H.toast('Saved'); } }, 'Save')));
+    }
     r.data.forEach((c) => {
       const price = h('input', { type: 'number', min: '0', value: c.price === null ? '' : c.price, placeholder: 'coming soon' });
       const act = h('input', { type: 'checkbox', checked: c.active });
@@ -119,10 +124,12 @@
 
   // Members. Everyone who registered, with what they booked and paid. Admin only.
   T.members = async function (redraw) {
-    const [pr, bk] = await Promise.all([
+    const [pr, bk, pn] = await Promise.all([
       H.sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(2000),
-      H.sb.from('bookings').select('member_id, artisan_name, total, status, slot_start, created_at, customer_phone').limit(5000)]);
+      H.sb.from('bookings').select('member_id, artisan_name, total, status, slot_start, created_at, customer_phone').limit(5000),
+      H.sb.from('trainer_pins').select('member_id, artisans(display_name)').is('ended_at', null)]);
     if (pr.error) throw pr.error;
+    const pinned = {}; (pn.data || []).forEach((x) => { pinned[x.member_id] = x.artisans ? x.artisans.display_name : ''; });
     const paidSt = ['paid', 'done_pending', 'done'];
     const by = {};
     (bk.data || []).forEach((b) => { (by[b.member_id] = by[b.member_id] || []).push(b); });
@@ -132,7 +139,7 @@
       const last = paid.length ? paid.map((b) => b.slot_start).sort().pop() : null;
       const upcoming = paid.some((b) => new Date(b.slot_start).getTime() > now);
       const state = !list.length ? 'Never booked' : (upcoming || (last && now - new Date(last).getTime() < d30)) ? 'Active' : paid.length ? 'Inactive' : 'Not paid yet';
-      return { p, requests: new Set(list.map((b) => b.slot_start.slice(0, 10) + b.artisan_name)).size, sessions: paid.length, spent: paid.reduce((t, b) => t + b.total, 0), trainers: [...new Set(paid.map((b) => b.artisan_name))].join(', '), last, state, phone: p.phone || (list[0] && list[0].customer_phone) || '' };
+      return { p, requests: new Set(list.map((b) => b.slot_start.slice(0, 10) + b.artisan_name)).size, sessions: paid.length, spent: paid.reduce((t, b) => t + b.total, 0), trainers: pinned[p.id] || [...new Set(paid.map((b) => b.artisan_name))].join(', '), last, state, phone: p.phone || (list[0] && list[0].customer_phone) || '' };
     });
     const q = h('input', { placeholder: 'Search name, email or phone' });
     const kind = h('select', {}, ...['Clients', 'Trainers and stylists', 'Everyone'].map((x) => h('option', {}, x)));
@@ -143,19 +150,52 @@
       const t = q.value.trim().toLowerCase();
       shown = rows.filter((r) => (kind.value === 'Everyone' || (kind.value === 'Clients' ? r.p.role === 'member' : r.p.role !== 'member')) && (st.value === 'Any status' || r.state === st.value) && (!t || [r.p.full_name, r.p.email, r.phone].join(' ').toLowerCase().includes(t)));
       count.textContent = shown.length + ' of ' + rows.length + ' people.';
-      box.replaceChildren(table(['Joined', 'Name', 'Email', 'Phone', 'Type', 'Status', 'Sessions paid', 'Total paid', 'Trainers', 'Last session'],
+      box.replaceChildren(table(['Joined', 'Name', 'Email', 'Phone', 'Type', 'Status', 'Sessions paid', 'Total paid', 'My trainer', 'Last session'],
         shown.map((r) => [H.fmtDate(r.p.created_at), r.p.full_name || '', r.p.email || '', r.phone, r.p.role, r.state, r.sessions, H.moneyNaira(r.spent), r.trainers, r.last ? H.fmtDate(r.last) : ''])));
     };
     [q, kind, st].forEach((e) => e.addEventListener(e === q ? 'input' : 'change', draw));
     const csv = h('button', { class: 'btn ghost small', onclick: () => {
       const esc = (x) => '"' + String(x === null || x === undefined ? '' : x).replace(/"/g, '""') + '"';
-      const head = ['Joined', 'Name', 'Email', 'Phone', 'Type', 'Status', 'Sessions paid', 'Total paid', 'Trainers', 'Last session'];
+      const head = ['Joined', 'Name', 'Email', 'Phone', 'Type', 'Status', 'Sessions paid', 'Total paid', 'My trainer', 'Last session'];
       const lines = [head.map(esc).join(',')].concat(shown.map((r) => [r.p.created_at, r.p.full_name, r.p.email, r.phone, r.p.role, r.state, r.sessions, r.spent, r.trainers, r.last || ''].map(esc).join(',')));
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'hunola-members.csv'; a.click();
     } }, 'Download as a spreadsheet');
     draw();
     return h('div', {}, h('p', { class: 'mute' }, 'Everyone who registered. Active means paid for a session in the last 30 days or has one coming up. Use Inactive and Never booked to know who to call or message.'),
       h('div', { class: 'row' }, q, kind, st, csv), count, box);
+  };
+
+  // Subscribers. Every client with a pinned trainer, how far their 4 week plan has gone, and who needs a call.
+  T.subs = async function () {
+    const pn = await H.sb.from('trainer_pins').select('*, artisans(display_name)').is('ended_at', null).order('started_at', { ascending: false });
+    if (pn.error) return H.note('err', H.errText(pn.error) + ' Run update41.sql in Supabase first.');
+    if (!pn.data.length) return h('p', { class: 'mute' }, 'No client has a pinned trainer yet. A client is pinned the moment they pay for a session with a fitness trainer.');
+    const ids = pn.data.map((x) => x.member_id);
+    const [pf, bk] = await Promise.all([
+      H.sb.from('profiles').select('id, full_name, email, phone').in('id', ids),
+      H.sb.from('bookings').select('member_id, artisan_id, group_id, slot_start, paid_at, status, mode').in('member_id', ids).in('status', ['paid', 'done_pending', 'done']).neq('mode', 'class')]);
+    const who = {}; (pf.data || []).forEach((x) => { who[x.id] = x; });
+    const now = Date.now(), DAY = 86400000, rows = [];
+    pn.data.forEach((p) => {
+      const mine = (bk.data || []).filter((b) => b.member_id === p.member_id && b.artisan_id === p.artisan_id && b.paid_at && new Date(b.paid_at).getTime() >= new Date(p.started_at).getTime() - 60000);
+      const groups = {}; mine.forEach((b) => { (groups[b.group_id] = groups[b.group_id] || []).push(b); });
+      const weeks = Object.keys(groups).length, perWeek = Math.max(0, ...Object.values(groups).map((g) => g.length));
+      const through = mine.length ? Math.max(...mine.map((b) => new Date(b.slot_start).getTime())) : 0;
+      const ends = new Date(p.started_at).getTime() + 28 * DAY;
+      const state = through >= now - DAY ? 'Active' : now < ends ? 'Payment due' : 'Plan ended';
+      const w = who[p.member_id] || {};
+      rows.push({ name: w.full_name || '', email: w.email || '', phone: w.phone || '', trainer: p.artisans ? p.artisans.display_name : '', since: p.started_at, perWeek, weeks, through, ends, state });
+    });
+    const f = h('select', {}, ...['Any status', 'Active', 'Payment due', 'Plan ended'].map((x) => h('option', {}, x)));
+    const box = h('div'), count = h('p', { class: 'mute' });
+    const draw = () => {
+      const list = rows.filter((r) => f.value === 'Any status' || r.state === f.value);
+      count.textContent = list.length + ' of ' + rows.length + ' subscribers. Payment due and Plan ended are the ones to call.';
+      box.replaceChildren(table(['Client', 'Phone', 'Email', 'Trainer', 'Started', 'Days a week', 'Weeks paid', 'Paid until', 'Plan ends', 'Status'],
+        list.map((r) => [r.name, r.phone, r.email, r.trainer, H.fmtDate(r.since), r.perWeek, r.weeks + ' of 4', r.through ? H.fmtDate(new Date(r.through).toISOString()) : '', H.fmtDate(new Date(r.ends).toISOString()), r.state])));
+    };
+    f.addEventListener('change', draw); draw();
+    return h('div', {}, h('p', { class: 'mute' }, 'A plan is 4 weeks and clients pay week by week. Paid until is the date of their last paid session.'), f, count, box);
   };
 
   T.signups = async function () {

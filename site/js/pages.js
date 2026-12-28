@@ -796,6 +796,24 @@
     v.append(H.note('err', 'We could not find that page. Please check the link.'), h('a', { class: 'btn', href: '#/' }, 'Go home'));
   };
 
+  // My trainer. The client sees who they pay, and can change trainer.
+  async function myTrainer(v) {
+    const r = await H.sb.from('trainer_pins').select('*, artisans(id, display_name)').eq('member_id', H.state.user.id).is('ended_at', null).maybeSingle();
+    if (r.error || !r.data) return;
+    const p = r.data, a = p.artisans || {};
+    const bk = await H.sb.from('bookings').select('group_id, slot_start, paid_at').eq('member_id', H.state.user.id).eq('artisan_id', p.artisan_id).in('status', ['paid', 'done_pending', 'done']).neq('mode', 'class');
+    const mine = (bk.data || []).filter((b) => b.paid_at && new Date(b.paid_at).getTime() >= new Date(p.started_at).getTime() - 60000);
+    const weeks = new Set(mine.map((b) => b.group_id)).size;
+    const ends = new Date(new Date(p.started_at).getTime() + 28 * 86400000);
+    v.append(h('div', { class: 'glass card' }, h('h3', {}, 'My trainer'),
+      h('div', { class: 'line' }, h('span', {}, 'You are training with'), h('b', {}, a.display_name || '')),
+      h('div', { class: 'line' }, h('span', {}, 'Started'), h('b', {}, H.fmtDate(p.started_at))),
+      h('div', { class: 'line' }, h('span', {}, 'Weeks paid in your 4 week plan'), h('b', {}, Math.min(weeks, 4) + ' of 4')),
+      h('div', { class: 'line' }, h('span', {}, 'Plan ends'), h('b', {}, H.fmtDate(ends.toISOString()))),
+      h('p', { class: 'mute' }, 'Your payments go to this trainer.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/pro/' + p.artisan_id }, 'Book more sessions'))));
+  }
+
   P.me = async function () {
     const v = view(), st = H.state;
     if (!st.user) return H.go('#/login');
@@ -807,6 +825,7 @@
       v.append(h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/admin' }, 'Open admin'), h('a', { class: 'btn ghost', href: '#/fitness/personal' }, 'Book a trainer'), h('a', { class: 'btn ghost', href: '#/door/Stylist/book' }, 'Book a stylist')));
       if (st.mine) { v.append(h('h3', {}, 'My provider page')); await providerHome(v); }
     } else if (role === 'artisan') await providerHome(v);
+    await myTrainer(v);
     await memberBookings(v);
     await myClasses(v);
     const pw = h('div');
