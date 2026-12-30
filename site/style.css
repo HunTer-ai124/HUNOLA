@@ -456,3 +456,28 @@ main a:not(.btn){color:#ffd23f}
 .doorwrap .scene .gold{display:none}
 .doorbtns{justify-content:center;gap:14px;margin:14px 0}
 .doorbtns .btn{background:#f2c53d;color:#2b1a00;font-size:1rem;padding:11px 20px}
+
+/* ---- full screen front page and bigger arcade (update 48) ---- */
+body.onhome #bg{display:none}
+body.onhome{background:#05070d}
+.homefull{position:fixed;left:0;right:0;bottom:0;top:96px;z-index:1;overflow:hidden;background:#05070d}
+.hfblur{position:absolute;inset:-40px;background:url(images/doors.jpg) center/cover no-repeat;filter:blur(30px) brightness(.55)}
+.hfstage{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(100vw,calc((100vh - 96px) * 1915 / 577))}
+.homefull .scene{aspect-ratio:1915/577;max-width:none;width:100%;margin:0;border-radius:0;box-shadow:none}
+.homefull .scene .inside{top:3%;bottom:3%;width:29%}
+.homefull .scene .inside.l{left:17%}.homefull .scene .inside.r{right:17%}
+.homefull .scene .gold{display:none}
+.hfbtns{position:absolute;left:0;right:0;bottom:5%;justify-content:center;gap:16px;margin:0}
+.hfbtns .btn{background:#f2c53d;color:#2b1a00;font-size:1.05rem;padding:12px 22px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+@media(max-width:600px){.hfbtns .btn{font-size:.85rem;padding:10px 12px}}
+.arcade{max-width:980px;padding:34px 30px 36px}
+.arcadelogo{height:70px}
+.arcade h2{font-size:clamp(1.8rem,5vw,2.8rem)}
+.arcadesub{font-size:1rem;margin-bottom:26px}
+.arcadebtns{gap:22px}
+.arcbtn{min-height:250px;font-size:clamp(1.1rem,2.4vw,1.5rem)}
+.arcbtn .ico{width:84px;height:84px}
+.arcbtn.wide{grid-column:1 / -1;min-height:90px;flex-direction:row;text-align:center;padding:18px 26px;font-size:clamp(.95rem,2vw,1.15rem);letter-spacing:.03em;cursor:default;
+  background:linear-gradient(180deg,rgba(20,40,90,.75),rgba(10,22,60,.8));border:2px dashed #9cc8ff;box-shadow:inset 0 0 20px rgba(47,155,255,.15)}
+.arcbtn.wide:hover{transform:none}
+@media(max-width:560px){.arcbtn{min-height:170px}.arcbtn .ico{width:60px;height:60px}}
