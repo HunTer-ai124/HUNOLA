@@ -5,9 +5,52 @@
   const P = H.pages;
   const view = () => H.$('#view');
 
+  /* ---------- scroll pages and the Fitness arcade ---------- */
+  const ICONS = {
+    one: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z"/></svg>',
+    many: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><circle cx="5" cy="10" r="2.6"/><circle cx="19" cy="10" r="2.6"/><path d="M6 20c0-3.5 2.7-6 6-6s6 2.5 6 6zM0.5 19c0-2.5 1.8-4.6 4.5-4.6.6 0 1.1.1 1.6.2-1.2 1.2-1.9 2.7-2 4.4zM23.5 19c0-2.5-1.8-4.6-4.5-4.6-.6 0-1.1.1-1.6.2 1.2 1.2 1.9 2.7 2 4.4z"/></svg>',
+    dot: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>',
+  };
+  const icon = (k) => { const s = h('span', { class: 'ico' }); s.innerHTML = ICONS[k] || ICONS.dot; return s; };
+  // a transparent golden scroll with a title and a line under it
+  function scrollBox(title, sub, ...kids) {
+    return h('section', { class: 'scrollbox' }, h('div', { class: 'scrollbody' }, h('h2', {}, title), sub ? h('p', { class: 'scrollsub' }, sub) : null, ...kids));
+  }
+  // one list of choices inside a scroll
+  function scrollOptions(list) {
+    const ul = h('div', { class: 'opts' });
+    list.forEach((o) => ul.append(h('button', { class: 'opt', type: 'button', onclick: o.onclick }, icon(o.icon || 'dot'), h('span', { class: 'optname' }, o.name), o.soon ? h('em', {}, 'Coming soon') : h('i', {}, '\u203A'))));
+    return ul;
+  }
+  // a block of ticked lines, such as what happens in a class
+  function ticks(head, items) {
+    return h('div', { class: 'tickblock' }, head ? h('h4', {}, head) : null, h('ul', { class: 'ticks' }, items.map((t) => h('li', {}, t))));
+  }
+  // every class page has the same two lists, how the class goes and what you gain
+  const CLASS_INFO = {
+    'Aerobics': ['Easy to follow music led cardio', ['Warm up and joint mobility, 8 minutes', 'Step and move routines to music, 20 minutes', 'Faster rounds to lift your heart rate, 15 minutes', 'Slow stretch and breathing to finish, 7 minutes', 'Your trainer corrects your form live'], ['Stronger heart and lungs', 'Calories burned and steady fat loss', 'More energy through the day', 'Better coordination', 'A fun class you want to come back to']],
+    'Yoga': ['Calm strength and flexibility', ['Breathing and a gentle warm up, 8 minutes', 'Flowing poses linked with the breath, 25 minutes', 'Balance and strength holds, 15 minutes', 'Deep stretch and relaxation, 12 minutes', 'Your trainer guides every pose live'], ['A more flexible body', 'Less stress and better sleep', 'Better posture and balance', 'Stronger core and legs', 'A calmer, clearer mind']],
+    'Pilates': ['Core control and a strong posture', ['Breathing and spine warm up, 8 minutes', 'Core exercises done slowly with control, 25 minutes', 'Hips, glutes and legs work, 15 minutes', 'Stretch and reset, 12 minutes', 'Your trainer corrects your form live'], ['A stronger core', 'Better posture and a longer look', 'Less back strain', 'Better body control', 'Toned muscles without bulk']],
+    'HIIT': ['High intensity, max results', ['Warm up to wake the body, 8 minutes', 'Work rounds of hard effort and short rest, 30 minutes', 'Full body finisher, 10 minutes', 'Cool down and stretch, 12 minutes', 'Your trainer pushes you and watches your form live'], ['Burn fat fast', 'Build endurance and a stronger heart', 'Work every muscle in one hour', 'Keep burning calories after class', 'All fitness levels welcome, you choose your pace']],
+    'AB Blast': ['A short, hard class for your belly and core', ['Warm up and light cardio, 8 minutes', 'Core circuits for upper and lower abs, 25 minutes', 'Obliques and lower back work, 15 minutes', 'Stretch and cool down, 12 minutes', 'Your trainer corrects your form live'], ['A stronger, tighter core', 'Better posture', 'Less back pain from a weak core', 'More power for every other workout', 'Visible progress with regular classes']],
+    'Dance': ['Dance your way to fitness', ['Warm up groove, 8 minutes', 'Learn the routine step by step, 20 minutes', 'Full songs, dance it all the way through, 20 minutes', 'Cool down and stretch, 12 minutes', 'Your trainer leads and corrects live'], ['A big calorie burn that feels like fun', 'Better rhythm and coordination', 'More confidence', 'Stronger legs and core', 'A great mood after every class']],
+    'Butt and Glutes': ['Shape and strengthen your lower body', ['Warm up and hip mobility, 8 minutes', 'Glute and leg exercises with light weights or body weight, 30 minutes', 'Burnout round to finish the muscles, 10 minutes', 'Stretch and cool down, 12 minutes', 'Your trainer corrects your form live'], ['Stronger, firmer glutes and legs', 'Better lower body shape', 'More power for running and daily life', 'Better hip strength and posture', 'Results you can see over weeks']],
+    'Running': ['Run better and run longer', ['Warm up and running drills, 10 minutes', 'Pace work or interval runs, 25 minutes', 'Strength moves for runners, 15 minutes', 'Cool down and stretch, 10 minutes', 'Your trainer coaches your breathing and form live'], ['More stamina', 'Better running form with fewer injuries', 'Faster pace over time', 'Weight control', 'A group that keeps you moving']],
+    'Spinning': ['Indoor cycling, high energy and low impact', ['Easy ride to warm up, 8 minutes', 'Hill climbs and sprints, 30 minutes', 'Strong finish with a speed push, 10 minutes', 'Cool down and stretch, 12 minutes', 'Your trainer sets the pace live'], ['Strong heart and big endurance', 'Stronger legs with low joint stress', 'A big calorie burn', 'More energy', 'Fun music and a team feeling']],
+    'Football': ['Football fitness and skills', ['Warm up and ball work, 10 minutes', 'Passing, dribbling and control drills, 20 minutes', 'Speed, agility and fitness rounds, 20 minutes', 'Cool down and stretch, 10 minutes', 'Your trainer coaches every drill live'], ['Better football skills', 'Speed, agility and stamina', 'Teamwork and discipline', 'Stronger legs and core', 'Fitness that feels like play']],
+  };
+  // fills a scroll with a class, the same layout for every class
+  function classScroll(name, onBack) {
+    const info = CLASS_INFO[name] || ['Live online class', ['Warm up', 'Main workout', 'Cool down', 'Live coaching from your trainer'], ['Fitness', 'Energy', 'Confidence']];
+    return scrollBox(name.toUpperCase() + ' CLASSES', info[0],
+      ticks('How the class goes', info[1]), ticks('What you gain', info[2]),
+      h('div', { class: 'row scrollbtns' }, h('a', { class: 'btn goldbtn', href: '#/community/' + encodeURIComponent(name) }, 'Book a class'), h('button', { class: 'btn ghost', type: 'button', onclick: onBack }, '\u2039 All classes')));
+  }
+
+
   const DOOR_INFO = {
-    Fitness: { title: 'Fitness', line: 'Certified trainers, at your home, online, or in a class.', pic: 'images/slides/slide9.jpg' },
-    Stylist: { title: 'Stylist', line: 'Barbers and stylists who come to your door. Fixed prices.', pic: 'images/slides/slide1.jpg' },
+    Fitness: { title: 'Fitness', line: 'Certified trainers, at your home, online, or in a class.', pic: 'images/slides/slide1.jpg' },
+    Stylist: { title: 'Stylist', line: 'Barbers and stylists who come to your door. Fixed prices.', pic: 'images/slides/slide2.jpg' },
   };
 
   /* ---------- the two glass doors, click one and it swings open ---------- */
@@ -23,8 +66,8 @@
     const btnL = h('button', { class: 'btn small doorbtn l', onclick: () => go('Fitness', leafL) }, 'Open the Fitness door');
     const btnR = h('button', { class: 'btn small doorbtn r', onclick: () => go('Stylist', leafR) }, 'Open the Stylist door');
     const scene = h('div', { class: 'scene' },
-      h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide9.jpg)' }),
-      h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide1.jpg)' }),
+      h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide1.jpg)' }),
+      h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide2.jpg)' }),
       leafL, leafR, btnL, btnR);
     return scene;
   }
@@ -191,10 +234,13 @@
     if (sub === 'group') return fitnessGroup(v);
     v.append(h('a', { href: '#/', class: 'back' }, '\u2039 Back to the doors'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Fitness'), h('p', { class: 'roomline' }, 'Choose how you want to train.')),
-      h('div', { class: 'signs' },
-        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train with others'), h('h2', {}, 'GROUP TRAINING (ONLINE)'), h('p', {}, 'Fitness communities and live online classes. Watch a preview, then join.'), h('a', { class: 'btn', href: '#/fitness/group' }, 'Open Group Training')),
-        h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'Train one to one'), h('h2', {}, 'PERSONAL TRAINING (ONLINE)'), h('p', {}, 'Private online sessions with a certified trainer, and an optional meal plan.'), h('a', { class: 'btn', href: '#/fitness/personal' }, 'Open Personal Training'))),
-      h('div', { class: 'signs', style: 'margin-top:16px' }, h('div', { class: 'sign' }, h('span', { class: 'signtag' }, 'At your door'), h('h2', {}, 'HOME SERVICE PERSONAL TRAINING'), h('p', {}, 'A certified trainer comes to your home.'), h('span', { class: 'btn ghost', style: 'cursor:default' }, 'Coming soon'))));
+      h('section', { class: 'arcade' },
+        h('img', { class: 'arcadelogo', src: 'images/logo.png', alt: 'Hun\u1ECDl\u00E1' }),
+        h('h2', {}, 'FITNESS ARCADE'), h('p', { class: 'arcadesub' }, 'CHOOSE YOUR PATH'),
+        h('div', { class: 'arcadebtns' },
+          h('a', { class: 'arcbtn', href: '#/fitness/personal' }, icon('one'), h('span', {}, 'PERSONAL TRAINING')),
+          h('a', { class: 'arcbtn', href: '#/fitness/group' }, icon('many'), h('span', {}, 'GROUP TRAINING')))),
+      h('p', { class: 'arcadenote' }, 'Home service personal training, a certified trainer at your door, is coming soon.'));
   };
 
   async function fitnessGroup(v) {
@@ -227,8 +273,10 @@
         h('p', { class: 'mute meta' }, h('span', {}, c.members + ' member' + (+c.members === 1 ? '' : 's')), h('span', {}, c.posts + ' post' + (+c.posts === 1 ? '' : 's'))),
         h('span', { class: 'btn small' }, 'Open and join')));
     });
-    v.append(h('h3', {}, 'Our communities'), grid);
-    v.append(h('h3', {}, 'Join a class today'), await classesWall());
+    const stage = h('div');
+    const listGroup = () => stage.replaceChildren(scrollBox('GROUP TRAINING', 'SELECT AN OPTION', scrollOptions(COMMUNITIES.map((n) => ({ name: n + ' Classes', icon: 'many', onclick: () => { stage.replaceChildren(classScroll(n, () => { listGroup(); window.scrollTo(0, 0); })); window.scrollTo(0, 0); } })))));
+    listGroup();
+    v.append(stage, h('h3', {}, 'Join a class today'), await classesWall(), h('h3', {}, 'Our communities'), grid);
   }
 
   /* ---------- one community, posts, members, classes ---------- */
@@ -311,26 +359,53 @@
     const day = cat('Online training, 1 hour'), meal = cat('Meal plan, one week'), home = cat('Personal training at your home');
     v.append(h('a', { href: '#/door/Fitness', class: 'back' }, '\u2039 Fitness'),
       h('div', { class: 'roomwrap' }, h('h1', { class: 'roomtitle' }, 'Personal Training'), h('p', { class: 'roomline' }, 'One to one with a certified trainer.')));
-    const pt = h('div', { class: 'glass card clear' }, h('h3', {}, 'Online personal training'),
-      h('p', {}, day ? 'Hun\u1ECDl\u00E1 Live. One to one coaching with a certified trainer, from home or anywhere in the world. Your goals, your schedule, real results. Choose 2 to 5 training days a week.' : 'Prices are coming soon.'));
-    if (day) [2, 3, 4, 5].forEach((d) => pt.append(h('div', { class: 'line' }, h('span', {}, d + ' training days a week'), h('b', {}, H.money(H.shown(day * d))))));
-    pt.append(h('p', {}, 'Pick your days and times when you open a trainer. The trainer accepts first, then you pay.'));
-    const ml = h('div', { class: 'glass card clear' }, h('h3', {}, 'Meal plan (optional)'),
-      h('p', {}, meal ? H.money(H.shown(meal)) + ' per week. Choose your goal, weight gain or weight loss.' : 'Coming soon. Choose your goal, weight gain or weight loss.'));
-    const hm = h('div', { class: 'glass card clear' }, h('h3', {}, 'Personal training at your home'),
-      h('div', { class: 'line' }, h('span', {}, 'Home visits'), h('b', { class: home === null ? 'soon' : '' }, home === null ? 'Coming soon' : H.money(H.shown(home)) + ' per session')));
-    const pg = h('div', { class: 'glass card clear' }, h('h3', {}, 'Private fitness programmes'));
-    PROGRAMMES.forEach((n) => pg.append(h('div', { class: 'line' }, h('span', {}, n), h('b', { class: 'soon' }, 'Coming soon'))));
+    const stage = h('div');
+    v.append(stage);
     const bookOut = h('div');
-    const bookBtn = h('button', { class: 'btn big', onclick: async () => {
+    const startBooking = async () => {
       bookOut.replaceChildren();
       if (!H.state.user) return H.go('#/signup/Fitness');
       if (!(await H.healthReady(bookOut))) return;   // sends a new client to the health form first
       H.go('#/fitness/trainers');
-    } }, 'Book a trainer');
-    v.append(pt, hm, ml, h('h3', {}, 'Ready to train?'),
-      h('p', { class: 'mute', style: 'color:#fff' }, 'Fill in your quick health form once, then press Book a trainer. You pick your trainer and your days. The trainer must accept before you pay.'),
-      h('div', { class: 'row' }, bookBtn), bookOut);
+    };
+    const back = () => { list(); window.scrollTo(0, 0); };
+    const backBtn = h('button', { class: 'btn ghost', type: 'button', onclick: back }, '\u2039 All options');
+    const show = (box) => { stage.replaceChildren(box); window.scrollTo(0, 0); };
+    function list() {
+      stage.replaceChildren(scrollBox('PERSONAL TRAINING', 'SELECT AN OPTION', scrollOptions([
+        { name: '1-on-1 Coaching', icon: 'one', onclick: () => show(one()) },
+        { name: 'Nutrition Guidance', icon: 'dot', onclick: () => show(nutrition()) },
+        { name: 'Private Fitness Programmes', icon: 'dot', onclick: () => show(programmes()) },
+        { name: 'Home Visits', icon: 'dot', soon: home === null, onclick: () => show(homeVisit()) },
+      ])));
+    }
+    function one() {
+      const prices = h('div', { class: 'scrollprices' });
+      if (day) [2, 3, 4, 5].forEach((d) => prices.append(h('div', { class: 'line' }, h('span', {}, d + ' training days a week'), h('b', {}, H.money(H.shown(day * d))))));
+      else prices.append(h('p', {}, 'Prices are coming soon.'));
+      return scrollBox('1-ON-1 COACHING', 'BUILT JUST FOR YOU',
+        ticks('', ['Certified fitness trainer', 'Personal goal assessment', 'Custom workout plan', 'Weekly progress tracking', 'Form and technique correction', 'Motivation and accountability', 'Results driven coaching']),
+        h('p', {}, 'Hun\u1ECDl\u00E1 Live. Online, from home or anywhere in the world. Choose 2 to 5 training days a week.'), prices,
+        h('p', { class: 'scrollnote' }, 'Fill in your quick health form once, then pick your trainer and your days. The trainer accepts first, then you pay.'),
+        h('div', { class: 'row scrollbtns' }, h('button', { class: 'btn goldbtn', type: 'button', onclick: startBooking }, 'Book a trainer'), backBtn), bookOut);
+    }
+    function nutrition() {
+      return scrollBox('NUTRITION GUIDANCE', 'FUEL YOUR PERFORMANCE',
+        ticks('', ['Personalized meal plans', 'Calorie and macro tracking', 'Healthy eating habits', 'Weight management', 'Sustainable results']),
+        h('p', {}, meal ? H.money(H.shown(meal)) + ' per week. Choose your goal, weight gain or weight loss, when you open a trainer.' : 'Prices are coming soon. You will choose your goal, weight gain or weight loss.'),
+        h('div', { class: 'row scrollbtns' }, h('button', { class: 'btn goldbtn', type: 'button', onclick: startBooking }, 'Get started'), backBtn), bookOut);
+    }
+    function programmes() {
+      return scrollBox('PRIVATE FITNESS PROGRAMMES', 'COMING SOON',
+        h('div', { class: 'scrollprices' }, PROGRAMMES.map((n) => h('div', { class: 'line' }, h('span', {}, n), h('b', { class: 'soon' }, 'Coming soon')))),
+        h('div', { class: 'row scrollbtns' }, backBtn));
+    }
+    function homeVisit() {
+      return scrollBox('HOME VISITS', 'A CERTIFIED TRAINER AT YOUR DOOR',
+        h('div', { class: 'scrollprices' }, h('div', { class: 'line' }, h('span', {}, 'Home visits'), h('b', { class: home === null ? 'soon' : '' }, home === null ? 'Coming soon' : H.money(H.shown(home)) + ' per session'))),
+        h('div', { class: 'row scrollbtns' }, backBtn));
+    }
+    list();
   }
 
   // the list of trainers, opened from the Book a trainer button
@@ -346,7 +421,7 @@
   }
 
   /* ---------- a provider's page ---------- */
-  P.pro = async function (id, svc) {
+  const proInner = async function (id, svc) {
     const v = view();
     const r = await H.sb.from('artisans').select('*, services(catalog_id), availability(*)').eq('id', id).maybeSingle();
     if (r.error || !r.data) return v.append(H.note('err', 'We could not find this provider.'));
@@ -418,6 +493,11 @@
             ? h('p', { class: 'mute' }, 'Only want to book a trainer or stylist? ', h('a', { href: '#/signup' }, 'Create a client account instead'))
             : h('p', { class: 'mute' }, 'Are you a trainer, barber or stylist? ', h('a', { href: '#/join' }, 'Join as a provider here, not this form')))); 
   }
+  P.pro = async function (id, svc) {
+    await proInner(id, svc);
+    view().querySelectorAll('.glass.card.clear').forEach((e) => e.classList.add('scrollcard'));
+  };
+
   P.login = () => view().append(authForm('login'));
   P.signup = (door) => {
     door = (door === 'Fitness' || door === 'Stylist') ? door : '';
