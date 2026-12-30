@@ -63,28 +63,59 @@
     const handle = () => h('i', { class: 'gold' });
     const leafL = h('button', { class: 'leaf l', 'aria-label': 'Open the Fitness door', onclick: () => go('Fitness', leafL) }, handle(), h('span', { class: 'tag' }, 'FITNESS'));
     const leafR = h('button', { class: 'leaf r', 'aria-label': 'Open the Stylist door', onclick: () => go('Stylist', leafR) }, handle(), h('span', { class: 'tag' }, 'STYLIST'));
-    const btnL = h('button', { class: 'btn small doorbtn l', onclick: () => go('Fitness', leafL) }, 'Open the Fitness door');
-    const btnR = h('button', { class: 'btn small doorbtn r', onclick: () => go('Stylist', leafR) }, 'Open the Stylist door');
+    const btnL = h('button', { class: 'btn small doorbtn l', onclick: () => go('Fitness', leafL) }, 'Fitness door');
+    const btnR = h('button', { class: 'btn small doorbtn r', onclick: () => go('Stylist', leafR) }, 'Stylist door');
     const scene = h('div', { class: 'scene' },
       h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide1.jpg)' }),
       h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide2.jpg)' }),
       leafL, leafR);
-    // full screen front page, the picture over a blurred copy of itself, the two buttons at the bottom
-    const full = h('div', { class: 'homefull' }, h('div', { class: 'hfblur' }), h('div', { class: 'hfstage' }, scene), h('div', { class: 'row doorbtns hfbtns' }, btnL, btnR));
-    const fit = () => { const hd = document.querySelector('header.top'); full.style.top = (hd ? hd.offsetHeight : 90) + 'px'; };
-    fit(); window.addEventListener('resize', fit); setTimeout(fit, 300);
-    return full;
+    // the two buttons sit on the doors themselves
+    return h('div', { class: 'hfstage' }, scene, btnL, btnR);
   }
 
   P.home = async function () {
     const v = view();
-    // the front page is the shop front alone. The rotating pictures come back once a door is opened.
+    // the front page is the shop front, the headline sits on it, and a second fixed picture sits under the text
     document.body.classList.add('onhome');
     if (!window.__homeWatch) {
       window.__homeWatch = true;
       window.addEventListener('hashchange', () => { if (location.hash && location.hash !== '#/' && location.hash !== '#') document.body.classList.remove('onhome'); });
     }
-    v.append(doorsScene());
+    const lines = ['Two doors. One name you can trust.', 'Fitness and style, brought to your comfort zone. No excuses. 2027 starts now.'];
+    const rot = h('h1', { class: 'rotate' }, lines.map((t, i) => h('span', { class: i === 0 ? 'on' : '' }, t)));
+    {   // the two lines swap slowly, each one stays on screen a long time
+      let n = 0;
+      const t = setInterval(() => {
+        if (!rot.isConnected) return clearInterval(t);
+        const sp = [...rot.children]; sp[n].classList.remove('on'); n = (n + 1) % sp.length; sp[n].classList.add('on');
+      }, 9000);
+    }
+    const shot = h('section', { class: 'homeshot' }, h('div', { class: 'hfblur' }),
+      h('div', { class: 'shottext' }, rot, h('p', { class: 'lead' }, 'First class trainers and stylists, certified, rated and ready to come to you.')),
+      doorsScene());
+    const low = h('section', { class: 'homelow' });
+    const wrap = h('div', { class: 'lowwrap' });
+    low.append(wrap);
+    v.append(shot, low);
+    wrap.append(h('section', { class: 'glass card about' },
+      h('h2', {}, 'About Hun\u1ECDl\u00E1'),
+      h('p', {}, 'Hun\u1ECDl\u00E1 is where hair, fitness and lifestyle meet, and where the best professionals come to you. We bring first class trainers and stylists into your comfort zone, at home, online or wherever you are, so nothing stands between you and the person you want to be.'),
+      h('p', {}, 'You have the goal. We remove the excuses. No traffic, no waiting rooms and no guessing who you will get. Every trainer holds a recognised certificate that our team checks before they go live. Every price is fixed and shown before you book. Every session is paid safely on the page and rated by you afterwards, so the quality keeps rising.'),
+      h('p', {}, h('b', {}, '2027 is your year. Do not start it with another excuse. Book your first session today.')),
+      h('div', { class: 'three' },
+        h('div', {}, h('h4', {}, 'Real professionals, checked'), h('p', { class: 'mute' }, 'Certified trainers and skilled stylists, checked by our team and rated by real clients after every session.')),
+        h('div', {}, h('h4', {}, 'Results, not excuses'), h('p', { class: 'mute' }, 'Train online from anywhere, or have a professional come to your door. Pick the days that fit your life and stay consistent.')),
+        h('div', {}, h('h4', {}, 'Worth every naira'), h('p', { class: 'mute' }, 'Fixed prices, no hidden surprises, and the one to one attention of a first class professional. You are paying for a stronger, sharper you, not for a gym you never get to.')))));
+
+    wrap.append(h('section', { class: 'steps glass card' }, h('h3', {}, 'How it works'),
+      h('ol', {}, h('li', {}, 'Open a door and pick a provider.'), h('li', {}, 'Choose the service and a free time.'), h('li', {}, 'Pay on the page.'), h('li', {}, 'Enjoy the session, then confirm and rate it.'))));
+
+    const fu = H.socialLinks({ instagram: H.state.settings.social_instagram, x: H.state.settings.social_x, linkedin: H.state.settings.social_linkedin, facebook: H.state.settings.social_facebook, tiktok: H.state.settings.social_tiktok });
+    if (fu) wrap.append(h('section', { class: 'glass card follow' }, h('h3', {}, 'Follow Hun\u1ECDl\u00E1'), h('p', { class: 'mute' }, 'See our latest work, tips and offers. Share our posts and help us grow.'), fu));
+    wrap.append(h('section', { class: 'glass card' }, h('h3', {}, 'More doors are opening soon')));
+    // log in and sign up sit last, only for people who are not signed in
+    if (H.role() === 'guest') wrap.append(h('div', { class: 'two-btn', style: 'margin-top:14px' }, h('a', { class: 'btn', href: '#/login' }, 'Log in'), h('a', { class: 'btn', href: '#/signup' }, 'Create account')));
+    wrap.append(h('p', { class: 'lowpolicy' }, h('a', { href: '#/policy' }, 'Refunds, delivery and contact')));
   };
 
   /* ---------- inside a door, the corner of a room, red wall and blue wall ---------- */
