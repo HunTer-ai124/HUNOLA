@@ -185,7 +185,7 @@
 
   /* ---------- background slides, sharp photo over a blurred copy ---------- */
   H.startSlides = function () {
-    const bg = H.$('#bg'), total = 12, found = [];
+    const bg = H.$('#bg'), total = 10, found = [];
     let loaded = 0;
     const finish = () => {
       const urls = found.filter(Boolean);
