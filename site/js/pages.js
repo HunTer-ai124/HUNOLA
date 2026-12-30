@@ -68,8 +68,9 @@
     const scene = h('div', { class: 'scene' },
       h('div', { class: 'inside l', style: 'background-image:url(images/slides/slide1.jpg)' }),
       h('div', { class: 'inside r', style: 'background-image:url(images/slides/slide2.jpg)' }),
-      leafL, leafR, btnL, btnR);
-    return scene;
+      leafL, leafR);
+    // the two buttons sit under the picture, so they never cover it on a phone
+    return h('div', { class: 'doorwrap' }, scene, h('div', { class: 'row doorbtns' }, btnL, btnR));
   }
 
   const JOBS = [
