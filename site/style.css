@@ -447,3 +447,12 @@ main a:not(.btn){color:#ffd23f}
 .scrollcard{background:linear-gradient(180deg,rgba(230,194,95,.14),rgba(8,14,30,.3) 12%,rgba(8,14,30,.3) 88%,rgba(230,194,95,.14));border-left:2px solid rgba(214,172,70,.75);border-right:2px solid rgba(214,172,70,.75);border-radius:0;padding:34px 20px 30px;box-shadow:none}
 .scrollcard::before,.scrollcard::after{left:-8px;right:-8px}
 .scrollcard h2,.scrollcard h3{color:#f1cf72}
+
+/* ---- new shop front on the home page (update 48) ---- */
+.doorwrap{max-width:1100px;margin:10px auto}
+.doorwrap .scene{aspect-ratio:1915/577;max-width:none;margin:0 auto}
+.doorwrap .scene .inside{top:3%;bottom:3%;width:29%}
+.doorwrap .scene .inside.l{left:17%}.doorwrap .scene .inside.r{right:17%}
+.doorwrap .scene .gold{display:none}
+.doorbtns{justify-content:center;gap:14px;margin:14px 0}
+.doorbtns .btn{background:#f2c53d;color:#2b1a00;font-size:1rem;padding:11px 20px}
