@@ -103,7 +103,7 @@
         const bookable = proId && c.price !== null;
         return h(bookable ? 'a' : 'div', { class: 'line' + (bookable ? ' pick' : ''), href: bookable ? '#' : null, onclick: bookable ? (e) => { e.preventDefault(); pickService && pickService(c.id); } : null }, h('span', {}, H.promo(c.name)), h('b', { class: c.price === null ? 'soon' : '' }, H.money(H.shown(H.priceOf(c))) + (bookable ? '  \u203A' : '')));
       })));
-      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(H.classPrice(+(H.state.settings.class_price || 1500))) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
+      if (door === 'Fitness') board.append(h('h4', {}, 'Group classes'), h('div', { class: 'line' }, h('span', {}, 'Public group class, online'), h('b', {}, H.money(H.shown(H.classPrice(+(H.state.settings.class_price || 1500)))) + ' per person')), h('p', { class: 'mute' }, 'See the class list below and join one.'));
       if (items.some((c) => c.transport)) board.append(h('p', { class: 'mute' }, 'Home visits add a fixed transport fare of ' + H.money(H.transportFee()) + '. Online sessions add none.'));
     };
     drawBoard(null);
@@ -467,7 +467,7 @@
   const when = (iso) => H.fmtSlot(iso);
   // the wall of classes on the Fitness door
   async function classesWall(onlyArtisan, onlyIds) {
-    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan || onlyIds ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(H.classPrice(+(H.state.settings.class_price || 1500)))),
+    const box = h('section', { class: 'glass card clear' }, h('h3', {}, (onlyArtisan || onlyIds ? 'Group classes, join for ' : 'Public classes, join for ') + H.money(H.shown(H.classPrice(+(H.state.settings.class_price || 1500))))),
       h('p', { class: 'mute' }, 'One class, many people, online. The room link opens an hour before the class and is emailed to you. Times are shown in your time zone.'));
     const out = h('div');
     const list = await H.sb.rpc('list_classes');
@@ -493,8 +493,8 @@
         const x = Array.isArray(r.data) ? r.data[0] : r.data;
         // the seat price is set on the server, so clients abroad pay the dollar class price
         const sp = await H.sb.from('class_bookings').select('price').eq('id', x.group_id).maybeSingle();
-        H.payExact(x.group_id, (sp.data && sp.data.price) || x.total, (ok) => { ev.target.disabled = false; if (ok) H.route(); });
-      } }, 'Join for ' + H.money(H.classPrice(c.price))));
+        H.payExact(x.group_id, H.payTotal((sp.data && sp.data.price) || x.total), (ok) => { ev.target.disabled = false; if (ok) H.route(); });
+      } }, 'Join for ' + H.money(H.shown(H.classPrice(c.price)))));
       box.append(row);
     });
     box.append(out);
