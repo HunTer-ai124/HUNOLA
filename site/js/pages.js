@@ -412,7 +412,11 @@
       H.field('Email', email), H.field('Password', pass), btn, out,
       mode === 'login'
         ? h('div', {}, h('p', { class: 'mute' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')))
-        : h('p', { class: 'mute' }, 'Already have an account? ', h('a', { href: '#/login' }, 'Log in')));
+        : h('div', {},
+          h('p', { class: 'mute' }, 'Already have an account? ', h('a', { href: '#/login' }, 'Log in')),
+          role === 'artisan'
+            ? h('p', { class: 'mute' }, 'Only want to book a trainer or stylist? ', h('a', { href: '#/signup' }, 'Create a client account instead'))
+            : h('p', { class: 'mute' }, 'Are you a trainer, barber or stylist? ', h('a', { href: '#/join' }, 'Join as a provider here, not this form')))); 
   }
   P.login = () => view().append(authForm('login'));
   P.signup = (door) => {
