@@ -481,3 +481,24 @@ body.onhome{background:#05070d}
   background:linear-gradient(180deg,rgba(20,40,90,.75),rgba(10,22,60,.8));border:2px dashed #9cc8ff;box-shadow:inset 0 0 20px rgba(47,155,255,.15)}
 .arcbtn.wide:hover{transform:none}
 @media(max-width:560px){.arcbtn{min-height:170px}.arcbtn .ico{width:60px;height:60px}}
+
+/* ---- update 50, the front page is one picture with the headline on it, a second fixed picture under the text ---- */
+body.onhome #bg{display:none}
+body.onhome main{max-width:none;padding:0}
+body.onhome footer{display:none}
+.homeshot{position:relative;min-height:calc(100vh - 96px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px 0 26px;overflow:hidden;background:#05070d}
+.homeshot .hfblur{position:absolute;inset:-40px;background:url(images/doors.jpg) center/cover no-repeat;filter:blur(30px) brightness(.5)}
+.shottext{position:relative;z-index:2;text-align:center;padding:0 16px;max-width:1150px}
+.shottext .rotate{font-size:clamp(1.4rem,3.6vw,2.8rem);line-height:1.12;color:#ffd23f;text-shadow:0 2px 14px rgba(0,0,0,.9);margin:0;min-height:2.3em;align-content:center}
+.shottext .lead{max-width:none;margin:6px auto 0;font-size:clamp(.95rem,1.8vw,1.3rem);color:#fff;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+.hfstage{position:relative;left:auto;top:auto;transform:none;z-index:2;width:min(100vw,calc((100vh - 96px - 150px) * 1915 / 577));margin:0 auto}
+.hfstage .scene{aspect-ratio:1915/577;max-width:none;width:100%;margin:0;border-radius:0;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.hfstage .scene .inside{top:3%;bottom:3%;width:29%}
+.hfstage .scene .inside.l{left:17%}.hfstage .scene .inside.r{right:17%}
+.hfstage .scene .gold{display:none}
+.hfstage .doorbtn{position:absolute;top:82%;transform:translate(-50%,-50%);z-index:6;white-space:nowrap;background:linear-gradient(180deg,#f7e08e,#d3a43b 60%,#b88a2a);color:#2b1a00;font-size:clamp(.7rem,1.7vw,1.2rem);padding:.55em 1.4em;box-shadow:0 4px 14px rgba(0,0,0,.7);letter-spacing:.04em}
+.hfstage .doorbtn.l{left:31.6%}.hfstage .doorbtn.r{left:67.9%}
+.homelow{position:relative;padding:44px 16px 40px;background:linear-gradient(rgba(5,10,24,.7),rgba(5,10,24,.84)),url(images/slides/slide9.jpg) center/cover no-repeat}
+.lowwrap{max-width:1050px;margin:0 auto}
+.lowpolicy{text-align:center;margin:26px 0 0}
+.lowpolicy a{color:#ffd28a}
