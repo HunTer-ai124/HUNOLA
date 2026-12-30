@@ -408,7 +408,7 @@
     return h('div', { class: 'glass form' },
       h('h3', {}, mode === 'login' ? 'Welcome back' : role === 'artisan' ? 'Create your provider account' : 'Create your free member account'),
       isSign ? H.field('Full name', name) : null, isSign ? H.field('Phone number', phone) : null,
-      (isSign && role !== 'artisan') ? H.field('Country you live in', country, 'Your prices depend on your country and its time zone. This cannot be changed later.') : null,
+      (isSign && role !== 'artisan') ? H.field('Country you live in', country) : null,
       H.field('Email', email), H.field('Password', pass), btn, out,
       mode === 'login'
         ? h('div', {}, h('p', { class: 'mute' }, h('a', { href: '#/forgot' }, 'Forgot your password?')), h('p', { class: 'mute' }, 'New here? ', h('a', { href: '#/signup' }, 'Create an account')))
